@@ -18,29 +18,54 @@ export default function Privacidade(){
                     </div>
                     <div>
                         <Titulo titulo="2. Dados Coletados" />
-                        <p>A MetamorphIA coleta apenas os dados estritamente necessários para o funcionamento da plataforma. Os dados são divididos em duas categorias:
+                        <p>A MetamorphIA coleta apenas os dados pessoais necessários à identificação dos usuários, ao funcionamento da plataforma e à disponibilização de seus recursos pedagógicos e administrativos. As informações são organizadas nas seguintes categorias:
                             <br></br><br></br>
                             <span className="font-bold">a) Dados do Professor (titular da conta):</span><br></br>
-                            - Nome completo<br></br>
-                            - Endereço de e-mail<br></br>
-                            - Dados de acesso (login e senha criptografada)
+                            - Nome completo;<br></br>
+                            - Endereço de e-mail;<br></br>
+                            - Credenciais de acesso (login e senha criptografada).
                             <br></br><br></br>
                             <span className="font-bold">b) Dados dos Estudantes (inseridos pelo professor):</span><br></br>
-                            - Nome completo do estudante<br></br>
-                            - Idade<br></br>
+                            - Nome completo do estudante;<br></br>
+                            - Idade;<br></br>
                             - Turma/série<br></br>
-                            - Nome da instituição de ensino<br></br>
-                            - Diagnóstico de neurodivergência (se houver e se o professor optar por informar).
+                            - Diagnóstico(s) de neurodivergência;<br></br>
+                            - Professor responsável pelo acompanhamento, quando aplicável.
+                            <br></br><br></br>
+                            <span className="font-bold">c) Dados das Turmas:</span><br></br>
+                            - Identificação ou nome das turmas;<br></br>
+                            - Componentes curriculares vinculados.
+                            <br></br><br></br>
+                            <span className="font-bold">d) Dados das Instituições de Ensino:</span><br></br>
+                            - Informações de identificação da instituição;<br></br>
+                            - Dados dos professores vinculados;<br></br>
+                            - Informações necessárias ao gerenciamento dos estudantes e recursos compartilhados.
+                            <br></br><br></br>
+                            <span className="font-bold">e) Dados relacionados aos Planos de Assinatura:</span><br></br>
+                            - Modalidade de plano contratada;<br></br>
+                            - Informações sobre a situação da assinatura;<br></br>
+                            - Quantidade de estudantes, professores e recursos utilizados;<br></br>
+                            - Registros necessários ao controle dos limites e funcionalidades disponibilizadas em cada modalidade;<br></br>
+                            - Informações relacionadas ao histórico de contratação e pagamentos, quando aplicável.
                             <br></br><br></br>
                         </p>
-                        <p className="italic text-secondary ml-20"><span className="font-bold">Nota:</span> A MetamorphIA adota uma abordagem de <span className="font-bold">minimização de dados</span>. Intencionalmente, a plataforma <span className="font-bold">não solicita</span> dados de responsáveis legais (como nome dos pais/responsáveis e contatos telefônicos), reduzindo a exposição de informações sensíveis sem comprometer a utilidade pedagógica da ferramenta.</p>
+                        <p className="italic text-secondary ml-20"><span className="font-bold">Nota:</span> A MetamorphIA adota o <span className="font-bold">princípio da necessidade</span>, buscando limitar a coleta de informações àquelas pertinentes ao funcionamento de seus serviços. Dessa forma, a plataforma <span className="font-bold">não solicita</span> rotineiramente dados pessoais dos responsáveis legais dos estudantes, como nomes e contratos telefônicos, sem prejuízo da necessidade de obtenção das autorizações legalmente exigidas para o tratamento dos dados dos menores de idade.</p>
                     </div>
                     <div>
                         <Titulo titulo="3. Dados Sensíveis" />
-                        <p>O diagnóstico de neurodivergência é considerado um <span className="font-bold">dado pessoal sensível</span> nos termos da LGPD (art. 5º, inciso II), pois se enquadra na categoria de dado relativo à saúde. Seu tratamento pela plataforma ocorre com base nas seguintes premissas:
-                                <br></br><br></br>
-                            - Os dados são utilizados exclusivamente para personalizar as sugestões pedagógicas e o PEI gerado pela IA;<br></br>
-                            - Nenhuma informação de diagnóstico é compartilhada com terceiros, utilizada para fins comerciais ou de perfilamento externo.
+                        <p>O diagnóstico de neurodivergência cadastrados na MetamorphIA são considerados <span className="font-bold">dados pessoais sensíveis</span> conforme o art. 5º, inciso II, da Lei Geral de Proteção de Dados Pessoais (LGPD), por estarem relacionados à saúde dos estudantes.
+                            <br></br>
+                            O tratamento dessas informações ocorre exclusivamente para finalidades pedagógicas, sendo utilizado pela inteligência artificial da plataforma para auxiliar na adaptação de atividades escolares, na elaboração de sugestões educacionais e na geração de Planos Educacionais Individualizados (PEIs).
+                            <br></br>
+                            Considerando a natureza sensível dessas informações e o público atendido pela plataforma, a MetamorphIA estabelece as seguintes diretrizes:
+                            <br></br>
+                            - Utilização dos diagnósticos exclusivamente para as funcionalidades pedagógicas da plataforma;<br></br>
+                            - Não utilização dos dados para publicidade, comercialização ou perfilamento externo;<br></br>
+                            - Adoção de medidas técnicas e administrativas destinadas à proteção das informações;<br></br>
+                            - Observância das disposições legais relativas ao tratamento de dados pessoais sensíveis e de dados de crianças e adolescentes.
+                            <br></br>
+                            <br></br>
+                            As informações utilizadas nas funcionalidades de inteligência artificial também deverão observar as condições de proteção e confidencialidade estabelecidas para os serviços externos integrados à plataforma.
                         </p>
                     </div>
                     <div>
@@ -55,12 +80,17 @@ export default function Privacidade(){
                     </div>
                     <div>
                         <Titulo titulo="5. Base Legal" />
-                        <p>O tratamento dos dados pela MetamorphIA fundamenta-se nas seguintes bases legais previstas na LGPD:
+                        <p>O tratamento dos dados pessoais realizados pela MetamorphIA fundamenta-se nas hipóteses legais previstas na Lei nº 13.709/2018 (Lei Geral de Proteção de Dados Pessoais - LGDP), considerando a natureza das informações e as finalidades de cada operação.
                             <br></br><br></br>
-                            - <span className="font-bold">Consentimento</span> (art. 7º, inciso I): o professor concede consentimento explícito ao cadastrar informações dos
-                            estudantes;<br></br>
-                            - <span className="font-bold">Legítimo interesse</span> (art. 7º, inciso IX): para melhoria dos serviços, de forma anonimizada;<br></br>
-                            - <span className="font-bold">Execução de contrato</span> (art. 7º, inciso V): para fornecimento das funcionalidades contratadas.
+                            Entre as bases legais aplicáveis, destacam-se:
+                            <br></br><br></br>
+                            - <span className="font-bold">Consentimento</span> (art. 7º, inciso I): utilizados para o tratamento de dados pessoais comuns quando obtido de maneira livre, informada e inequívoca, para finalidades determinadas;<br></br>
+                            - <span className="font-bold">Execução de contrato</span> (art. 7º, inciso V): aplicável ao tratamento de informações necessárias à disponibilização das funcionalidades contratadas, ao gerenciamento das contas e à administração dos planos de assinatura;<br></br>
+                            - <span className="font-bold">Consentimento específico destacado</span> (art. 11, inciso I): aplicável ao tratamento de dados pessoais sensíveis, quando obtidos do titular ou de seu responsável legal, conforme as exigências estabelecidas pela legislação.
+                            <br></br><br></br>
+                            O tratamento de dados pessoais de crianças e adolescentes deverá observar seu melhor interesse, conforme estabelecido pelo art. 14 da LGPD, considerando as condições legais aplicáveis a cada faixa etária.
+                            <br></br><br></br>
+                            A MetamorphIA busca limitar o tratamento das informações às finalidades pedagógicas e administrativas informadas aos usuários, não utilizando os dados cadastrados para finalidades incompatíveis com aquelas que justificam sua coleta.
                         </p>
                     </div>
                     <div>
@@ -74,9 +104,15 @@ export default function Privacidade(){
                     </div>
                     <div>
                         <Titulo titulo="7. Armazenamento e Segurança" />
-                        <p>Os dados são armazenados em servidores com padrões de segurança adequados, incluindo criptografia em trânsito (TLS) e em repouso. A MetamorphIA adota medidas técnicas e organizacionais para proteger as informações contra acesso não autorizado, perda ou destruição.
-                            <br></br><br></br>
-                            Os dados dos estudantes são <span className="font-bold">vinculados exclusivamente à conta do professor que os cadastrou</span> e não são acessíveis a outros usuários da plataforma.
+                        <p>Os dados tratados pela MetamorphIA são armazenados em sistemas de gerenciamento de banco de dados e serviços de infraestrutura tecnológica utilizados pela plataforma.
+                        <br></br><br></br>
+                        A proteção das informações é realizada por meio de medidas técnicas e administrativas destinadas a reduzir os riscos de acesso não autorizado, alteração, perda, divulgação ou destruição indevida dos dados.
+                        <br></br><br></br>
+                        Entre as medidas adotadas pela plataforma, destacam-se o gerenciamento de permissões de acesso, a proteção das credenciais dos usuários e a utilização de conexões seguras para a comunicação entre os componentes do sistema.
+                        <br></br><br></br>
+                        O acesso às informações dos estudantes é condicionado às permissões estabelecidas para cada modalidade de conta, permitindo que os dados sejam visualizados pelos professores responsáveis e, nos plano Institucionais, pelos profissionais autorizados a compartilhar os respectivos registros.
+                        <br></br><br></br>
+                        A MetamorphIA também considera as práticas de segurança e proteção de dados dos serviços externos utilizados em sua infraestrutura, buscando garantir que o tratamento das informações ocorra de acordo com as disposições da LGPD.
                         </p>
                     </div>
                     <div>

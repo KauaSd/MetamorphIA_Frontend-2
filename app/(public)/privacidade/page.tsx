@@ -54,11 +54,11 @@ export default function Privacidade(){
                     <div>
                         <Titulo titulo="3. Dados Sensíveis" />
                         <p>O diagnóstico de neurodivergência cadastrados na MetamorphIA são considerados <span className="font-bold">dados pessoais sensíveis</span> conforme o art. 5º, inciso II, da Lei Geral de Proteção de Dados Pessoais (LGPD), por estarem relacionados à saúde dos estudantes.
-                            <br></br>
+                            <br></br><br></br>
                             O tratamento dessas informações ocorre exclusivamente para finalidades pedagógicas, sendo utilizado pela inteligência artificial da plataforma para auxiliar na adaptação de atividades escolares, na elaboração de sugestões educacionais e na geração de Planos Educacionais Individualizados (PEIs).
-                            <br></br>
+                            <br></br><br></br>
                             Considerando a natureza sensível dessas informações e o público atendido pela plataforma, a MetamorphIA estabelece as seguintes diretrizes:
-                            <br></br>
+                            <br></br><br></br>
                             - Utilização dos diagnósticos exclusivamente para as funcionalidades pedagógicas da plataforma;<br></br>
                             - Não utilização dos dados para publicidade, comercialização ou perfilamento externo;<br></br>
                             - Adoção de medidas técnicas e administrativas destinadas à proteção das informações;<br></br>

@@ -8,6 +8,7 @@ import type { Aluno, AnexoMensagem } from "@/utils/data/types";
 import type { Answer, Question } from "@/utils/pei/types";
 import { letraDaOpcao } from "@/utils/pei/types";
 import { componenteLabel } from "@/utils/pei/opcoes";
+import { mensagemErroHttp } from "@/utils/pei/erros";
 
 export interface PeiGeradoResultado {
   peiId: string;
@@ -113,7 +114,9 @@ export const peiService: PeiService = {
     );
 
     if (!resp.ok) {
-      throw new Error(`Falha ao buscar perguntas do PEI (HTTP ${resp.status}).`);
+      throw new Error(
+        await mensagemErroHttp(resp, "Falha ao buscar perguntas do PEI"),
+      );
     }
 
     const dados = (await resp.json()) as {
@@ -166,7 +169,9 @@ export const peiService: PeiService = {
       }),
     });
 
-    if (!resp.ok) return null;
+    if (!resp.ok) {
+      throw new Error(await mensagemErroHttp(resp, "Não foi possível gerar o PEI"));
+    }
 
     const dados = (await resp.json()) as {
       pei_id: string;
@@ -234,7 +239,7 @@ export const peiService: PeiService = {
     );
 
     if (!resp.ok) {
-      throw new Error(`Não foi possível importar o PEI (HTTP ${resp.status}).`);
+      throw new Error(await mensagemErroHttp(resp, "Não foi possível importar o PEI"));
     }
 
     const dados = (await resp.json()) as {

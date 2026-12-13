@@ -22,17 +22,14 @@ import { RegrasSenha } from "@/components/app/auth/RegrasSenha";
 import {
   API_DB_URL,
   apiDbFetch,
-  getPending2FAToken,
   getPendingResetIdentifier,
   resolverRotaInicialPosLogin,
   setAuthTokens,
-  setPending2FAToken,
   setPendingResetIdentifier,
   setPendingResetToken,
   setSavedUserProfile,
   type UserProfile,
 } from "@/utils/apiClient";
-import { saveTeacherName } from "@/utils/data/controller";
 
 
 export function FormLogin() {
@@ -87,16 +84,7 @@ export function FormLogin() {
       const tokenData = (await resp.json()) as {
         access_token: string;
         refresh_token?: string | null;
-        requires_2fa?: boolean;
       };
-
-      if (tokenData.requires_2fa) {
-        setPending2FAToken(tokenData.access_token);
-        await apiDbFetch("/autenticar/envia_token", { method: "POST" }, tokenData.access_token).catch(() => {});
-        setAlerta(null);
-        router.push("/auth/token");
-        return;
-      }
 
       const { clearAuthSession } = await import("@/utils/apiClient");
       clearAuthSession();
@@ -154,6 +142,7 @@ export function FormLogin() {
           />
           <Input
             type="password"
+            autoComplete="current-password"
             placeholder="Digite sua senha"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
@@ -332,6 +321,7 @@ export function FormCadastro() {
           />
           <Input
             type="password"
+            autoComplete="new-password"
             placeholder="Digite sua senha"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
@@ -407,7 +397,6 @@ export function FormRecuperaSenha() {
         return;
       }
 
-      setPending2FAToken(null);
       setPendingResetIdentifier(identificadorLimpo);
       setAlerta(null);
       router.push("/auth/token");
@@ -480,49 +469,6 @@ export function FormToken() {
     if (value.length !== 6) {
       setAlerta(ALERTAS.TOKEN_INCOMPLETO);
       return;
-    }
-
-    const token2fa = getPending2FAToken();
-    if (token2fa) {
-      setCarregando(true);
-      try {
-        const resp = await apiDbFetch(
-          "/autenticar/verificar-2fa",
-          {
-            method: "POST",
-            body: JSON.stringify({ codigo: value }),
-          },
-          token2fa,
-        );
-        if (!resp.ok) {
-          setAlerta({
-            tom: "danger",
-            titulo: "Código inválido",
-            descricao: "O código informado está incorreto ou expirou.",
-          });
-          setCarregando(false);
-          return;
-        }
-        const dados = (await resp.json()) as {
-          access_token: string;
-          refresh_token?: string | null;
-        };
-        setPending2FAToken(null);
-        const { clearAuthSession } = await import("@/utils/apiClient");
-        clearAuthSession();
-        setAuthTokens(dados.access_token, dados.refresh_token);
-        setAlerta(null);
-        router.push("/alunos");
-        return;
-      } catch {
-        setAlerta({
-          tom: "danger",
-          titulo: "Erro de conexão",
-          descricao: "Não foi possível verificar o código no servidor.",
-        });
-        setCarregando(false);
-        return;
-      }
     }
 
     const identificadorReset = getPendingResetIdentifier();

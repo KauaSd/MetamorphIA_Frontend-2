@@ -8,7 +8,7 @@ export default function Privacidade(){
                     <p className="font-(family-name:--font-text-me-one) text-3xl">Política de Privacidade</p>
                     <div className="flex flex-row gap-1 text-secondary text-sm items-center">
                         <p className="font-bold">Última atualização:</p>
-                        <p>maio de 2026</p>
+                        <p>dezembro de 2026</p>
                     </div>
                 </div>
                 <div className="text-sm text-justify flex flex-col gap-10">
@@ -23,13 +23,14 @@ export default function Privacidade(){
                             <span className="font-bold">a) Dados do Professor (titular da conta):</span><br></br>
                             - Nome completo;<br></br>
                             - Endereço de e-mail;<br></br>
-                            - Credenciais de acesso (login e senha criptografada).
+                            - Credenciais de acesso (login e senha protegida por hash).
                             <br></br><br></br>
                             <span className="font-bold">b) Dados dos Estudantes (inseridos pelo professor):</span><br></br>
                             - Nome completo do estudante;<br></br>
                             - Idade;<br></br>
                             - Turma/série<br></br>
-                            - Diagnóstico(s) de neurodivergência;<br></br>
+                            - Diagnósticos de neurodivergência, quando informados;<br></br>
+                            - Perfil pedagógico, observações bimestrais, metas, indicadores, PEIs, sugestões validadas, conversas e arquivos enviados ao sistema;<br></br>
                             - Professor responsável pelo acompanhamento, quando aplicável.
                             <br></br><br></br>
                             <span className="font-bold">c) Dados das Turmas:</span><br></br>
@@ -49,11 +50,11 @@ export default function Privacidade(){
                             - Informações relacionadas ao histórico de contratação e pagamentos, quando aplicável.
                             <br></br><br></br>
                         </p>
-                        <p className="italic text-secondary ml-20"><span className="font-bold">Nota:</span> A MetamorphIA adota o <span className="font-bold">princípio da necessidade</span>, buscando limitar a coleta de informações àquelas pertinentes ao funcionamento de seus serviços. Dessa forma, a plataforma <span className="font-bold">não solicita</span> rotineiramente dados pessoais dos responsáveis legais dos estudantes, como nomes e contratos telefônicos, sem prejuízo da necessidade de obtenção das autorizações legalmente exigidas para o tratamento dos dados dos menores de idade.</p>
+                        <p className="italic text-secondary ml-20"><span className="font-bold">Nota:</span> A MetamorphIA adota o <span className="font-bold">princípio da necessidade</span>, buscando limitar a coleta de informações àquelas pertinentes ao funcionamento de seus serviços. Dessa forma, a plataforma <span className="font-bold">não solicita</span> rotineiramente dados pessoais dos responsáveis legais dos estudantes, como nomes e contatos telefônicos, sem prejuízo da necessidade de obtenção das autorizações legalmente exigidas para o tratamento dos dados dos menores de idade.</p>
                     </div>
                     <div>
                         <Titulo titulo="3. Dados Sensíveis" />
-                        <p>O diagnóstico de neurodivergência cadastrados na MetamorphIA são considerados <span className="font-bold">dados pessoais sensíveis</span> conforme o art. 5º, inciso II, da Lei Geral de Proteção de Dados Pessoais (LGPD), por estarem relacionados à saúde dos estudantes.
+                        <p>Os diagnósticos de neurodivergência cadastrados na MetamorphIA são considerados <span className="font-bold">dados pessoais sensíveis</span> conforme o art. 5º, inciso II, da Lei Geral de Proteção de Dados Pessoais (LGPD), por estarem relacionados à saúde dos estudantes.
                             <br></br><br></br>
                             O tratamento dessas informações ocorre exclusivamente para finalidades pedagógicas, sendo utilizado pela inteligência artificial da plataforma para auxiliar na adaptação de atividades escolares, na elaboração de sugestões educacionais e na geração de Planos Educacionais Individualizados (PEIs).
                             <br></br><br></br>
@@ -80,7 +81,7 @@ export default function Privacidade(){
                     </div>
                     <div>
                         <Titulo titulo="5. Base Legal" />
-                        <p>O tratamento dos dados pessoais realizados pela MetamorphIA fundamenta-se nas hipóteses legais previstas na Lei nº 13.709/2018 (Lei Geral de Proteção de Dados Pessoais - LGDP), considerando a natureza das informações e as finalidades de cada operação.
+                        <p>O tratamento dos dados pessoais realizados pela MetamorphIA fundamenta-se nas hipóteses legais previstas na Lei nº 13.709/2018 (Lei Geral de Proteção de Dados Pessoais - LGPD), considerando a natureza das informações e as finalidades de cada operação.
                             <br></br><br></br>
                             Entre as bases legais aplicáveis, destacam-se:
                             <br></br><br></br>
@@ -99,7 +100,9 @@ export default function Privacidade(){
                             <br></br><br></br>
                             - Com prestadores de serviços de infraestrutura tecnológica (como serviços de nuvem), vinculados por contrato à mesma obrigação de sigilo;<br></br>
                             - Quando exigido por determinação legal ou judicial;<br></br>
-                            - Com o consentimento expresso do professor responsável pelo cadastro.
+                            - Com provedores de IA, como Groq ou Google Gemini, conforme a configuração do serviço. A elaboração de PEIs e as conversas podem envolver trechos de materiais, informações de perfil e dados sensíveis fornecidos pelo professor. A filtragem automática não garante o anonimato dos textos livres.<br></br><br></br>
+                            Para gerar uma sugestão no acompanhamento bimestral, o painel usa disciplina, série e foco pedagógico. A pergunta não inclui o campo de observação nem o nome do aluno. Instruções personalizadas da conta também podem ser processadas. Evite inserir nomes, documentos ou contatos nessas instruções e nos materiais enviados.<br></br><br></br>
+                            O cadastro por um professor não substitui a autorização necessária para o tratamento de dados da criança. A escola e os responsáveis pelo tratamento devem verificar a base legal aplicável antes do uso.
                         </p>
                     </div>
                     <div>
@@ -110,7 +113,7 @@ export default function Privacidade(){
                         <br></br><br></br>
                         Entre as medidas adotadas pela plataforma, destacam-se o gerenciamento de permissões de acesso, a proteção das credenciais dos usuários e a utilização de conexões seguras para a comunicação entre os componentes do sistema.
                         <br></br><br></br>
-                        O acesso às informações dos estudantes é condicionado às permissões estabelecidas para cada modalidade de conta, permitindo que os dados sejam visualizados pelos professores responsáveis e, nos plano Institucionais, pelos profissionais autorizados a compartilhar os respectivos registros.
+                        O acesso às informações dos estudantes é condicionado às permissões estabelecidas para cada modalidade de conta, permitindo que os dados sejam visualizados pelos professores responsáveis e, nos planos institucionais, pelos profissionais autorizados a compartilhar os respectivos registros.
                         <br></br><br></br>
                         A MetamorphIA também considera as práticas de segurança e proteção de dados dos serviços externos utilizados em sua infraestrutura, buscando garantir que o tratamento das informações ocorra de acordo com as disposições da LGPD.
                         </p>
@@ -131,12 +134,12 @@ export default function Privacidade(){
                             - Solicitar a portabilidade dos dados;<br></br>
                             - Obter informações sobre o compartilhamento realizado.
                             <br></br><br></br>
-                            Para exercer qualquer desses direitos, o usuário pode entrar em contato pelo e-mail indicado na seção 2.11.
+                            Para exercer qualquer desses direitos, o usuário pode entrar em contato pelo e-mail indicado na seção 11.
                         </p>
                     </div>
                     <div>
                         <Titulo titulo="10. Cookies" />
-                        <p>A MetamorphIA utiliza cookies estritamente necessários para o funcionamento da plataforma (autenticação e preferências de sessão). Não são utilizados cookies de rastreamento publicitário ou de terceiros para fins de perfilamento.</p>
+                        <p>O navegador usa armazenamento local para manter a sessão e as preferências. Durante a recuperação de senha, o identificador e o token temporário ficam no armazenamento da sessão. Em um computador compartilhado, encerre a sessão ao terminar. Não são utilizados cookies de rastreamento publicitário ou de terceiros para fins de perfilamento.</p>
                     </div>
                     <div>
                         <Titulo titulo="11. Encarregado pelo Tratamento de Dados" />

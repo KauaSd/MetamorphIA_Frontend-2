@@ -334,6 +334,7 @@ export function FormAlterarSenha({onClose}: Partial<FormProps>){
                 <p className="text-md text-primary text-justify">Digite sua senha atual:</p>
                 <Input
                   type="password"
+                  autoComplete="current-password"
                   placeholder="Digite sua senha atual"
                   value={senhaAtual}
                   onChange={(e) => setSenhaAtual(e.target.value)}
@@ -345,6 +346,7 @@ export function FormAlterarSenha({onClose}: Partial<FormProps>){
             <p className="text-xs text-secondary"> Esta ação será permanente e não poderá ser revertida.</p>
             <Input
               type="password"
+              autoComplete="new-password"
               placeholder="Digite sua senha"
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
@@ -354,6 +356,7 @@ export function FormAlterarSenha({onClose}: Partial<FormProps>){
             <p className="text-md text-primary text-justify">Confirme sua nova senha:</p>
             <Input
               type="password"
+              autoComplete="new-password"
               placeholder="Digite sua senha"
               value={senha2}
               onChange={(e) => setSenha2(e.target.value)}

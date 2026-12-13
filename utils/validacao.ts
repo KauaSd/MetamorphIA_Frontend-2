@@ -12,6 +12,7 @@ export function validarEmail(valor: string): boolean {
 
 // telefone fixo tem 10 digitos e celular 11, usado pelo cadastro e pelo login
 export function validarTelefone(valor: string): boolean {
+  if (!pareceTelefone(valor)) return false;
   const digitos = valor.replace(NAO_DIGITOS_REGEX, "");
 
   if (digitos.length !== 10 && digitos.length !== 11) return false;

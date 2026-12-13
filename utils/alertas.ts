@@ -91,6 +91,11 @@ export const ALERTAS = {
     titulo: "Campo obrigatório",
     descricao: "Digite o nome da turma.",
   },
+  TURMA_SEM_MATERIA: {
+    tom: "danger",
+    titulo: "Matéria obrigatória",
+    descricao: "Selecione pelo menos uma matéria para a turma.",
+  },
   TURMA_NAO_ENCONTRADA: {
     tom: "danger",
     titulo: "Turma não encontrada",

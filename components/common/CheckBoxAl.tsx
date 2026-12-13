@@ -21,11 +21,11 @@ export default function CheckBoxAluno({ label, checked, onChange, className, lab
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="hidden"
+        className="peer sr-only"
       />
 
       <div
-        className={`w-5 h-5 border-2 flex items-center justify-center transition-colors ${
+        className={`w-5 h-5 border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 flex items-center justify-center transition-colors ${
           checked ? 'bg-surface-secondary border-secondary' : 'border-secondary bg-transparent'
         }`}
       >

@@ -125,7 +125,7 @@ export default function DashboardEscolaAdm({
       }));
 
     return [...daApi, ...pendentes];
-  }, [resumoQuery.data?.professores, professoresQuery.data, convitesQuery.data]);
+  }, [resumoQuery.data, professoresQuery.data, convitesQuery.data]);
 
   const escolasParaForm = useMemo<DropDownOption[]>(
     () => escolas.map((e) => ({ value: e.id, label: e.nome })),

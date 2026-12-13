@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { saveProfessorPerfil, saveTeacherName } from "@/utils/data/controller";
+import { saveTeacherName } from "@/utils/data/controller";
 import type { Resultado } from "@/utils/data/controller";
 import Input from "@/components/common/Input";
 import Button from "@/components/common/Button";
 import { OverlayCarregando } from "@/components/common/Carregando";
-import { X, ChevronUp, ChevronDown, Check } from "lucide-react";
+import { X, ChevronUp, ChevronDown } from "lucide-react";
 import CheckBoxAluno from "@/components/common/CheckBoxAl";
 import DropDown, { type DropDownOption } from "@/components/common/DropDown";
 import Blurfundo from "@/components/common/Blurfundo";
@@ -318,6 +318,9 @@ export function FormTurma({
   const [materiasSelecionadas, setMateriasSelecionadas] = useState<string[]>(componentesIniciais);
   const [salvando, setSalvando] = useState(false);
 
+  const temMateria = materiasSelecionadas.some((materia) => materia.trim());
+  const podeSalvar = Boolean(serieAno.trim() && temMateria && !salvando);
+
   function alternarMateria(materia: string) {
     setMateriasSelecionadas((atual) =>
       atual.includes(materia) ? atual.filter((item) => item !== materia) : [...atual, materia],
@@ -333,7 +336,7 @@ export function FormTurma({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (salvando) return;
+    if (!podeSalvar) return;
 
     const serieLimpa = serieAno.trim();
     const letraLimpa = letra.trim();
@@ -347,7 +350,6 @@ export function FormTurma({
 
     setSalvando(true);
     try {
-      // quem valida o nome vazio e o controller; o form so fecha se der ok
       const resultado = await onSalvar(
         nomeFinal,
         materiasSelecionadas,
@@ -372,7 +374,7 @@ export function FormTurma({
         onSubmit={handleSubmit}
         className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md"
       >
-        <div className="relative flex h-full w-full flex-col gap-5 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-5 sm:overflow-visible sm:rounded-[50px] sm:p-8">
+        <div className="relative flex h-full w-full flex-col gap-5 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-5 sm:max-h-[95dvh] sm:rounded-[50px] sm:p-8">
           <OverlayCarregando ativo={salvando} mensagem="Salvando turma..." />
           <div className="flex items-center justify-between">
             <p className="text-3xl text-primary sm:text-4xl font-(family-name:--font-text-me-one)">
@@ -458,7 +460,7 @@ export function FormTurma({
             <p className="text-sm text-primary">
               Matérias da turma{" "}
               <span className="text-[11px] font-normal text-secondary">
-                (aparecerão para o PEI)
+                (selecione pelo menos uma para o PEI)
               </span>
             </p>
             <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 pl-2 sm:grid-cols-2">
@@ -489,7 +491,7 @@ export function FormTurma({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={salvando} className="sm:w-auto sm:px-8">
+            <Button type="submit" disabled={!podeSalvar} className="sm:w-auto sm:px-8">
               {salvando ? "Salvando..." : "Salvar"}
             </Button>
           </div>

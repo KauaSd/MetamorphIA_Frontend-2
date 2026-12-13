@@ -34,7 +34,7 @@ export default function IndicadoresDesenvolvimentoCard({
           <Encaracolado src={AstroidSvg.src} className="h-4 w-4 shrink-0" />
         </div>
         <p className="font-(family-name:--font-poppins) text-xs text-secondary sm:text-sm min-[1800px]:text-[14px]">
-          Atualizado automaticamente com base nas interações
+          {indicadores.length ? "Níveis registrados no perfil do estudante" : "Sem observação registrada"}
         </p>
       </div>
 

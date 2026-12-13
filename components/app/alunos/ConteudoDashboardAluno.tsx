@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useData } from "@/components/app/state/DataProvider";
@@ -11,6 +12,7 @@ import {
   turmaPorId,
 } from "@/utils/data/types";
 import { updateAluno, deleteAluno, type Resultado } from "@/utils/data/controller";
+import { ApiError } from "@/utils/data/apiRepository";
 import { repository } from "@/utils/data/dataRepository";
 import { apiDbFetch, getAuthToken, parseNumeroId } from "@/utils/apiClient";
 import { baixarPeiAlunoPorFiltro, peiService } from "@/utils/pei/service";
@@ -18,14 +20,18 @@ import { ALERTAS } from "@/utils/alertas";
 import Resumo from "@/components/app/alunos/Resumo";
 import Toast, { useAlerta } from "@/components/common/Toast";
 import HistoricoTags from "@/components/app/chat/HistoricoTags";
-import { FormAluno, FormDeletaAluno, type DadosAluno } from "@/components/app/forms/FormAlunoTurma";
+import type { DadosAluno } from "@/components/app/forms/FormAlunoTurma";
 import CarregandoDashboard from "@/components/app/layout/CarregandoDashboard";
 import { BarraCarregando } from "@/components/common/Carregando";
 import HeaderPag from "@/components/app/alunos/HeaderDashAl";
 import BoxSemConversa from "@/components/app/chat/BoxSemConversa";
 import PeisDisciplinaCard from "@/components/app/alunos/PeisDisciplinaCard";
+import Acompanhamento from "./Acompanhamento";
 import MetasBimestreCard from "@/components/app/alunos/MetasBimestreCard";
 import IndicadoresDesenvolvimentoCard from "@/components/app/alunos/IndicadoresDesenvolvimentoCard";
+
+const FormAluno = dynamic(() => import("@/components/app/forms/FormAlunoTurma").then((mod) => mod.FormAluno));
+const FormDeletaAluno = dynamic(() => import("@/components/app/forms/FormAlunoTurma").then((mod) => mod.FormDeletaAluno));
 
 export default function ConteudoDashboardAluno() {
   const searchParams = useSearchParams();
@@ -38,6 +44,7 @@ export default function ConteudoDashboardAluno() {
     conversas,
     ehAdmin,
     podeGerenciarAlunos,
+    podeChat,
     recarregar,
     hydrated,
     carregandoConversas,
@@ -73,9 +80,8 @@ export default function ConteudoDashboardAluno() {
     ? aluno.descricao ||
       `Nome: ${aluno.nome} | Idade: ${aluno.idade} anos | Neurodivergência: ${aluno.neuro.join(", ") || "Nenhuma informada"} | Turma: ${turma?.nome || "Sem turma"}`
     : "";
-  const [resumo, setResumo] = useState("");
   const insightsQuery = useQuery({
-    queryKey: ["student-insights", alunoId, conversas.length],
+    queryKey: ["student-insights", alunoId],
     queryFn: ({ signal }) => repository.getStudentInsights(alunoId!, signal),
     enabled: Boolean(alunoId),
   });
@@ -83,19 +89,20 @@ export default function ConteudoDashboardAluno() {
   const carregandoInsights = insightsQuery.isPending;
 
   async function handleSalvarResumo(novoResumo: string) {
-    setResumo(novoResumo);
-    if (!aluno) return;
-    const numId = parseNumeroId(aluno.id);
-    if (numId !== null && getAuthToken()) {
-      try {
-        await apiDbFetch(`/Alunos/${numId}/descricao`, {
-          method: "PATCH",
-          body: JSON.stringify({ desc_aluno: novoResumo }),
-        });
-      } catch {}
+    const numId = aluno ? parseNumeroId(aluno.id) : null;
+    try {
+      if (numId === null || !getAuthToken()) throw new Error();
+      const resposta = await apiDbFetch(`/Alunos/${numId}/descricao`, {
+        method: "PATCH",
+        body: JSON.stringify({ desc_aluno: novoResumo }),
+      });
+      if (!resposta.ok) throw new Error();
+    } catch {
+      mostrar({ tom: "danger", titulo: "Perfil não salvo", descricao: "Verifique a conexão e sua permissão de edição." });
+      return false;
     }
-    await updateAluno(aluno.id, { descricao: novoResumo });
-    await recarregar();
+    await Promise.allSettled([recarregar(), insightsQuery.refetch()]);
+    return true;
   }
 
   async function tentar(resultado: Resultado): Promise<Resultado> {
@@ -205,6 +212,13 @@ export default function ConteudoDashboardAluno() {
           mostrar(ALERTAS.ALTERACAO_PEI);
         }
       }
+    } catch (erro) {
+      mostrar({
+        tom: "danger",
+        titulo: "Não foi possível baixar o PEI",
+        descricao:
+          erro instanceof Error ? erro.message : "Tente novamente em instantes.",
+      });
     } finally {
       setBaixandoPei(false);
     }
@@ -216,7 +230,7 @@ export default function ConteudoDashboardAluno() {
 
   if (!aluno) {
     return (
-      <div className="mx-auto flex w-full max-w-[1056px] flex-col gap-6 px-5 py-8 sm:px-8 lg:max-w-none lg:px-12 lg:py-[70px] xl:px-[clamp(48px,13.5vw,259px)]">
+      <div className="mx-auto flex w-full max-w-[1056px] flex-col gap-6 px-5 py-8 sm:px-8 lg:max-w-none lg:px-12 lg:py-[70px] xl:px-[max(64px,calc((100%_-_1000px)/2))]">
         <p className="text-center text-secondary">Aluno não encontrado</p>
         {alerta ? <Toast alerta={alerta} limpar={limpar} /> : null}
       </div>
@@ -234,7 +248,7 @@ export default function ConteudoDashboardAluno() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1056px] flex-col gap-6 px-5 py-8 sm:px-8 lg:max-w-none lg:px-12 lg:py-[70px] xl:px-[clamp(48px,13.5vw,259px)]">
+    <div className="mx-auto flex w-full max-w-[1056px] flex-col gap-6 px-5 py-8 sm:px-8 lg:max-w-none lg:px-12 lg:py-[70px] xl:px-[max(64px,calc((100%_-_1000px)/2))]">
       <div className="flex w-full flex-col">
         <HeaderPag
           aluno={aluno}
@@ -267,12 +281,22 @@ export default function ConteudoDashboardAluno() {
       </div>
 
       <Resumo
+        key={aluno.id}
         tipo={2}
-        txt={resumo || insights?.resumo || resumoDoAluno}
+        txt={aluno.descricao?.trim() || insights?.resumo || resumoDoAluno}
         onSave={handleSalvarResumo}
       />
 
-      {carregandoInsights ? (
+      {insightsQuery.isError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-4 rounded-3xl bg-surface-base p-6 text-primary">
+          <p>{insightsQuery.error instanceof ApiError && insightsQuery.error.status === 403
+            ? insightsQuery.error.message
+            : "Não foi possível carregar os PEIs e indicadores deste aluno."}</p>
+          <button type="button" className="cursor-pointer underline" onClick={() => void insightsQuery.refetch()}>
+            Tentar novamente
+          </button>
+        </div>
+      ) : carregandoInsights ? (
         <div className="grid w-full grid-cols-1 gap-5 lg:grid-cols-[minmax(0,383fr)_minmax(0,624fr)] lg:gap-8">
           <div className="flex flex-col gap-5 lg:h-[548px] lg:justify-between lg:gap-[14px]">
             <div className="h-[277px] w-full animate-pulse rounded-[50px] bg-surface-base/70" />
@@ -295,21 +319,21 @@ export default function ConteudoDashboardAluno() {
                 }
               }
             />
-            <MetasBimestreCard metas={peiFeito ? (insights?.metasDoBimestre ?? []) : []} />
+            <MetasBimestreCard peiFeito={peiFeito} metas={peiFeito ? (insights?.metasDoBimestre ?? []) : []} />
           </div>
 
           <div className="min-w-0">
             <IndicadoresDesenvolvimentoCard
-              indicadores={(insights?.indicadoresDesenvolvimento ?? []).map((ind) =>
-                conversasDoAluno.length === 0 &&
-                !peiFeito &&
-                (insights?.atividadesAdaptadas ?? 0) === 0
-                  ? { ...ind, nivel: 0 }
-                  : ind,
-              )}
+              indicadores={insights?.indicadoresDesenvolvimento ?? []}
             />
           </div>
         </div>
+      )}
+
+      {peiFeito && podeChat && !ehAdmin && turma && (
+        <Acompanhamento key={aluno.id} alunoId={aluno.id} serie={turma.serieAno}
+          materias={turma.disciplinas?.length ? turma.disciplinas :
+            insights?.peisPorDisciplina.disciplinas.map(d => d.disciplina) ?? []} />
       )}
 
       <div className="flex flex-col gap-7 pb-6">
@@ -327,7 +351,11 @@ export default function ConteudoDashboardAluno() {
           </div>
         ) : conversasDoAluno.length === 0 ? (
           <div className="flex w-full flex-1 items-center justify-center">
-            <BoxSemConversa alunoId={aluno.id} />
+            {peiFeito ? (
+              <BoxSemConversa alunoId={aluno.id} />
+            ) : (
+              <p className="text-sm text-secondary">Conclua os PEIs das disciplinas para iniciar uma conversa.</p>
+            )}
           </div>
         ) : (
           <div className="flex max-h-[340px] flex-col gap-3 overflow-y-auto pr-2">

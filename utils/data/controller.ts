@@ -148,6 +148,8 @@ export async function createTurma(
   const limpo = nome.trim();
   if (!limpo) return falha(ALERTAS.TURMA_NOME_VAZIO);
 
+  if (!disciplinas?.some((item) => item.trim())) return falha(ALERTAS.TURMA_SEM_MATERIA);
+
   try {
     await repository.createTurma({
       nome: limpo,
@@ -185,6 +187,8 @@ export async function updateTurma(
   const disciplinas = typeof dados === "object" ? dados?.disciplinas : undefined;
   const limpo = nome.trim();
   if (!limpo) return falha(ALERTAS.TURMA_NOME_VAZIO);
+
+  if (disciplinas !== undefined && !disciplinas.some((item) => item.trim())) return falha(ALERTAS.TURMA_SEM_MATERIA);
 
   try {
     await repository.updateTurma(id, {

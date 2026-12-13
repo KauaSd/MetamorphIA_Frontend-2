@@ -28,6 +28,7 @@ export interface PeiFlowContext {
   componente: string;
   periodo: string;
   status: StatusPEI;
+  erro: string | null;
   currentIndex: number;
   questions: Question[];
   respostas: Record<string, Answer>;
@@ -65,6 +66,7 @@ export function PeiFlowProvider({
   const [periodo, setPeriodo] = useState("");
   const [passo, setPasso] = useState<PassoPEI>("form");
   const [status, setStatus] = useState<StatusPEI>("pronto");
+  const [erro, setErro] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [respostas, setRespostas] = useState<Record<string, Answer>>({});
@@ -76,6 +78,7 @@ export function PeiFlowProvider({
     async (descricaoOverride?: string) => {
       if (!aluno || !componente || !periodo) return;
       setStatus("carregando");
+      setErro(null);
       try {
         const descricaoAluno =
           descricaoOverride?.trim() ||
@@ -90,7 +93,12 @@ export function PeiFlowProvider({
         });
         setStatus("pronto");
         setQuestions(resultado);
-      } catch {
+      } catch (error) {
+        setErro(
+          error instanceof Error && error.message
+            ? error.message
+            : "Não foi possível carregar as perguntas do PEI.",
+        );
         setStatus("erro");
       }
     },
@@ -256,6 +264,7 @@ export function PeiFlowProvider({
     setPeriodo("");
     setPasso("form");
     setStatus("pronto");
+    setErro(null);
     setCurrentIndex(0);
     setQuestions([]);
     setRespostas({});
@@ -271,6 +280,7 @@ export function PeiFlowProvider({
       componente,
       periodo,
       status,
+      erro,
       currentIndex,
       questions,
       respostas,
@@ -300,6 +310,7 @@ export function PeiFlowProvider({
       componente,
       periodo,
       status,
+      erro,
       currentIndex,
       questions,
       respostas,

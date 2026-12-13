@@ -42,10 +42,7 @@ export default function ConteudoDashboardEscola() {
   );
 
   const escola = escolaId ? escolaPorId(escolas, escolaId) : undefined;
-  const turmasDaEscolaList = useMemo(
-    () => (escolaId ? turmasDaEscola(turmas, escolaId) : []),
-    [turmas, escolaId],
-  );
+  const turmasDaEscolaList = escolaId ? turmasDaEscola(turmas, escolaId) : [];
   const temTurmas = turmasDaEscolaList.length > 0;
 
   const alunosPorTurmaId = useMemo(() => {

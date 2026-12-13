@@ -265,9 +265,20 @@ export function resolverChat(
 
   if (conversaId) {
     const conversa = conversas.find((item) => item.id === conversaId);
-    const aluno = conversa ? alunoPorId(alunos, conversa.alunoId) : undefined;
-    if (!conversa || !aluno) return { status: "sem-aluno" };
-    return { status: "ok", aluno, conversa, precisaCriar: false };
+    if (conversa) {
+      const aluno = alunoPorId(alunos, conversa.alunoId);
+      if (!aluno) return { status: "sem-aluno" };
+      return { status: "ok", aluno, conversa, precisaCriar: false };
+    }
+
+    // A conversa pode ainda nao estar na lista: o backend a cria depois de
+    // responder a primeira mensagem. Nesse meio-tempo o alunoId da URL mantem
+    // a tela no chat em vez de expulsar o professor para /alunos.
+    const alunoDaUrl = alunoId ? alunoPorId(alunos, alunoId) : undefined;
+    if (alunoDaUrl) {
+      return { status: "ok", aluno: alunoDaUrl, precisaCriar: true };
+    }
+    return { status: "sem-aluno" };
   }
 
   if (alunoId) {
@@ -277,6 +288,51 @@ export function resolverChat(
   }
 
   return { status: "sem-aluno" };
+}
+
+/**
+ * Decide quando o chat pode trocar a conversa inteira por uma tela de
+ * carregamento.
+ *
+ * Enviar mensagem nunca deve esconder o chat: enquanto a resposta chega, o
+ * aluno já está resolvido (pelo `alunoId` da URL) e as bolhas em transito
+ * cuidam do feedback. A tela cheia é só para quando a URL aponta para uma
+ * conversa que talvez exista, ainda não chegou na lista e não há aluno para
+ * resolver por outro caminho.
+ */
+export function deveExibirCarregamentoConversa(params: {
+  conversaId: string | null;
+  conversaNaLista: boolean;
+  statusResolucao: ResolucaoChat["status"];
+  carregandoConversas: boolean;
+}): boolean {
+  return Boolean(
+    params.conversaId &&
+      !params.conversaNaLista &&
+      params.statusResolucao === "sem-aluno" &&
+      params.carregandoConversas,
+  );
+}
+
+/**
+ * Registra localmente a conversa cujo UUID veio da IA antes de o backend
+ * terminar de grava-la. Sem isso, a URL passa a apontar para uma conversa que
+ * ainda nao existe no store e as mensagens somem da tela.
+ */
+export function criarConversaLocal(params: {
+  id: string;
+  alunoId: string;
+  titulo: string;
+  data: string;
+}): Conversa {
+  const titulo = params.titulo.trim().slice(0, 100) || "Nova conversa";
+  return {
+    id: params.id,
+    alunoId: params.alunoId,
+    titulo,
+    data: params.data,
+    mensagens: [],
+  };
 }
 
 export function primeiraNeuro(aluno: Aluno | null | undefined): string {

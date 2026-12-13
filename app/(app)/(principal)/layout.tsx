@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CarregandoDashboard from "@/components/app/layout/CarregandoDashboard";
 import Menu from "@/components/app/layout/Menu";
@@ -167,15 +167,17 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
   } = useData();
   const [passoTutorial, setPassoTutorial] = useState<tutId | null>(null);
   const [alternandoModo, setAlternandoModo] = useState(false);
-  const [autenticado, setAutenticado] = useState<boolean | null>(null);
+  const autenticado = useSyncExternalStore(
+    observarSessao,
+    () => Boolean(getAuthToken()),
+    () => null,
+  );
 
   useEffect(() => {
-    const temToken = Boolean(getAuthToken());
-    setAutenticado(temToken);
-    if (!temToken) {
+    if (autenticado === false) {
       router.replace("/auth/login");
     }
-  }, [pathname, hydrated, router]);
+  }, [pathname, hydrated, router, autenticado]);
 
   if (autenticado !== true) {
     return <CarregandoDashboard mensagem="Verificando acesso..." />;
@@ -268,4 +270,10 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
       </Suspense>
     </div>
   );
+}
+
+
+function observarSessao(atualizar: () => void) {
+  window.addEventListener("storage", atualizar);
+  return () => window.removeEventListener("storage", atualizar);
 }

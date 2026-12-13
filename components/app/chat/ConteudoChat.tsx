@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { FileText } from "lucide-react";
@@ -14,7 +14,15 @@ import CarregandoDashboard from "@/components/app/layout/CarregandoDashboard";
 import Toast, { useAlerta } from "@/components/common/Toast";
 
 import { useData } from "@/components/app/state/DataProvider";
-import { primeiraNeuro, resolverChat, type AnexoMensagem, type Mensagem } from "@/utils/data/types";
+import {
+  criarConversaLocal,
+  deveExibirCarregamentoConversa,
+  hojeDDMMAAAA,
+  primeiraNeuro,
+  resolverChat,
+  type AnexoMensagem,
+  type Mensagem,
+} from "@/utils/data/types";
 import { addMessage, openChatWith } from "@/utils/data/controller";
 import { substituirIdConversaEmMemoria } from "@/utils/data/apiRepository";
 import { repository } from "@/utils/data/dataRepository";
@@ -95,16 +103,9 @@ export default function ConteudoChat() {
   const [peiEditadoNoChat, setPeiEditadoNoChat] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const transicionandoIdRef = useRef<string | null>(null);
-  const ultimoAlunoIdRef = useRef<string | null>(alunoId);
   const mensagensEndRef = useRef<HTMLDivElement | null>(null);
   const chaveRotaAtual = `${conversaId ?? ""}|${alunoId ?? ""}|${deveAbrirPei ? "pei" : ""}|${novaConversa ? "nova" : ""}`;
   const chaveRotaAnteriorRef = useRef(chaveRotaAtual);
-
-  useEffect(() => {
-    if (alunoId) {
-      ultimoAlunoIdRef.current = alunoId;
-    }
-  }, [alunoId]);
 
   useEffect(() => {
     if (chaveRotaAnteriorRef.current === chaveRotaAtual) return;
@@ -126,23 +127,27 @@ export default function ConteudoChat() {
     setMostrarCriacao(false);
   }, [chaveRotaAtual, conversaId, deveAbrirPei]);
 
-  const jaTemConversaEmMemoria = Boolean(
-    conversaId && conversas.some((item) => item.id === conversaId),
-  );
-  const aguardandoConversa = Boolean(
-    conversaId && (carregandoConversas || isThinking || rascunho.length > 0) && !jaTemConversaEmMemoria,
-  );
-
   // regra: chat sem aluno nao existe. Antes da hidratacao os dados ainda estao
   // vazios, entao nada e decidido nesse meio-tempo
   const resolucao = useMemo(
     () =>
       resolverChat(conversas, alunos, {
         conversaId,
-        alunoId: alunoId ?? ultimoAlunoIdRef.current,
+        alunoId,
       }),
     [conversas, alunos, conversaId, alunoId],
   );
+
+  const jaTemConversaEmMemoria = Boolean(
+    conversaId && conversas.some((item) => item.id === conversaId),
+  );
+  const aguardandoConversa = deveExibirCarregamentoConversa({
+    conversaId,
+    conversaNaLista: jaTemConversaEmMemoria,
+    statusResolucao: resolucao.status,
+    carregandoConversas,
+  });
+
   const semAluno =
     hydrated &&
     !aguardandoConversa &&
@@ -150,13 +155,12 @@ export default function ConteudoChat() {
     rascunho.length === 0 &&
     resolucao.status === "sem-aluno";
   const aluno = resolucao.status === "ok" ? resolucao.aluno : undefined;
+  const painelAluno = useQuery({
+    queryKey: ["student-insights", aluno?.id],
+    queryFn: ({ signal }) => repository.getStudentInsights(aluno!.id, signal),
+    enabled: Boolean(aluno?.id),
+  });
   const conversa = resolucao.status === "ok" ? resolucao.conversa : undefined;
-
-  useEffect(() => {
-    if (deveAbrirPei) {
-      setMostrarPainel(true);
-    }
-  }, [deveAbrirPei]);
 
   useEffect(() => {
     if (semAluno) router.replace("/alunos");
@@ -234,6 +238,7 @@ export default function ConteudoChat() {
     anexosPei?: AnexoMensagem[],
     opcoes?: { aguardarDocumento?: boolean; tituloConversa?: string },
   ) => {
+    void queryClient.invalidateQueries({ queryKey: ["student-insights", aluno?.id] });
     setMostrarPainel(false);
     setMostrarCriacao(false);
 
@@ -429,7 +434,7 @@ export default function ConteudoChat() {
             const errJson = (await respApi.json()) as { detail?: string };
             if (errJson?.detail) detalheErro = errJson.detail;
           } catch {}
-          if (respApi.status === 403) {
+          if (respApi.status === 403 || respApi.status >= 500) {
             throw new Error(detalheErro);
           }
         } else {
@@ -484,6 +489,17 @@ export default function ConteudoChat() {
                   if (!existentes) return prev;
                   return { ...prev, [idConvApi]: existentes };
                 });
+              } else if (aluno?.id) {
+                // A conversa nasceu no backend agora. Registra o UUID no store
+                // antes de trocar a URL, para o resolverChat nao expulsar a tela.
+                await repository.upsertConversa(
+                  criarConversaLocal({
+                    id: idConvApi,
+                    alunoId: aluno.id,
+                    titulo: textoExibicao,
+                    data: hojeDDMMAAAA(),
+                  }),
+                );
               }
               idConvFinal = idConvApi;
               transicionandoIdRef.current = idConvApi;
@@ -751,6 +767,7 @@ export default function ConteudoChat() {
         <ChatTgAluno
           nome={aluno?.nome ?? "Aluno"}
           neuro={aluno ? primeiraNeuro(aluno) : "—"}
+          peiAtivo={painelAluno.data?.peiGerado === 1}
         />
       </div>
 

@@ -104,6 +104,7 @@ function ConteudopeiConteudo({
     const [mostrarConfirmacao, setMostrarConfirmacao] = useState(false)
     const [gerandoPei, setGerandoPei] = useState(false)
     const [acaoPei, setAcaoPei] = useState<"importando" | "gerando" | null>(null)
+    const [erroGeracao, setErroGeracao] = useState<string | null>(null)
     const importarInputRef = useRef<HTMLInputElement>(null)
     const emQuestoes = passo === "questoes"
     const emConhecer = passo === "conhecer"
@@ -146,6 +147,7 @@ function ConteudopeiConteudo({
 
     async function confirmarPei() {
         if (gerandoPei) return
+        setErroGeracao(null)
         setGerandoPei(true)
         setAcaoPei("gerando")
         try {
@@ -173,14 +175,24 @@ function ConteudopeiConteudo({
             let todosConcluidos: boolean | undefined
             let pendentes: string[] = []
             if (aluno) {
-                const gerado = await peiService.gerarPeiDocumento({
-                    aluno,
-                    professor,
-                    componente,
-                    periodo,
-                    questions,
-                    respostas,
-                })
+                let gerado: Awaited<ReturnType<typeof peiService.gerarPeiDocumento>> = null
+                try {
+                    gerado = await peiService.gerarPeiDocumento({
+                        aluno,
+                        professor,
+                        componente,
+                        periodo,
+                        questions,
+                        respostas,
+                    })
+                } catch (erro) {
+                    setErroGeracao(
+                        erro instanceof Error
+                            ? erro.message
+                            : "Não foi possível gerar o PEI. Tente novamente.",
+                    )
+                    return
+                }
                 if (gerado?.anexo) {
                     anexosGerados = [gerado.anexo]
                 }
@@ -447,6 +459,11 @@ function ConteudopeiConteudo({
                                 <p className="text-md text-primary text-justify">
                                     Tem certeza de que essas são as respostas corretas e que todas foram revisadas?
                                 </p>
+                                {erroGeracao && (
+                                    <p role="alert" className="text-sm text-danger">
+                                        {erroGeracao}
+                                    </p>
+                                )}
                             </div>
                         </div>
 

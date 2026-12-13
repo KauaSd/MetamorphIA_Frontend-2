@@ -7,14 +7,13 @@ export const API_DB_URL = (
 ).replace(/\/$/, "");
 
 export const API_IA_URL = (
-  process.env.NEXT_PUBLIC_IA_API_URL ??
-  process.env.NEXT_PUBLIC_AI_API_URL ??
+  process.env.NEXT_PUBLIC_IA_API_URL?.trim() ||
+  process.env.NEXT_PUBLIC_AI_API_URL?.trim() ||
   "https://metamorphia-ia-api.onrender.com"
 ).replace(/\/$/, "");
 
 export const TOKEN_STORAGE_KEY = "metamorphia:auth:token";
 export const REFRESH_TOKEN_STORAGE_KEY = "metamorphia:auth:refresh_token";
-export const PENDING_2FA_TOKEN_KEY = "metamorphia:auth:pending_2fa_token";
 export const PENDING_RESET_IDENTIFIER_KEY = "metamorphia:auth:pending_reset_identifier";
 export const PENDING_RESET_TOKEN_KEY = "metamorphia:auth:pending_reset_token";
 export const AUTH_SESSION_CHANGED_EVENT = "metamorphia:auth-session-changed";
@@ -146,26 +145,6 @@ export function setAuthTokens(
   notificarMudancaSessao();
 }
 
-export function getPending2FAToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.sessionStorage.getItem(PENDING_2FA_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setPending2FAToken(token: string | null): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (token) {
-      window.sessionStorage.setItem(PENDING_2FA_TOKEN_KEY, token);
-    } else {
-      window.sessionStorage.removeItem(PENDING_2FA_TOKEN_KEY);
-    }
-  } catch {}
-}
-
 export function getSavedUserProfile(): UserProfile | null {
   return cachedUserProfile;
 }
@@ -222,7 +201,6 @@ export function setPendingResetToken(token: string | null): void {
 export function clearAuthSession(): void {
   setAuthToken(null);
   setRefreshToken(null);
-  setPending2FAToken(null);
   setPendingResetIdentifier(null);
   setPendingResetToken(null);
   setSavedUserProfile(null);
@@ -419,7 +397,19 @@ export async function apiIaFetch(
 }
 
 /**
- * Executa a chamada diretamente na API da IA (`API_IA_URL`) quando configurada,
+ * A rota direta da IA so deve ser usada quando o ambiente configurar
+ * explicitamente uma URL. O default de `API_IA_URL` existe para chamadas
+ * avulsas, mas nao pode transformar "nao configurado" em "sempre direto":
+ * o Gateway da API principal persiste a conversa antes de responder.
+ */
+export function deveUsarIaDireta(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_IA_API_URL?.trim() || process.env.NEXT_PUBLIC_AI_API_URL?.trim(),
+  );
+}
+
+/**
+ * Executa a chamada diretamente na API da IA quando configurada explicitamente,
  * com fallback para o Gateway da API principal (`/AI/...`).
  */
 export async function apiAiGatewayOrDirect(
@@ -427,7 +417,7 @@ export async function apiAiGatewayOrDirect(
   iaEndpoint: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  if (API_IA_URL) {
+  if (deveUsarIaDireta()) {
     return apiIaFetch(iaEndpoint, init);
   }
   return apiDbFetch(dbEndpoint, init);

@@ -11,7 +11,7 @@ type TipoStat = 1 | 2;
 interface ResumoProps{
     tipo: TipoStat;
     txt: string;
-    onSave: (novoTexto: string) => void | Promise<void>;
+    onSave: (novoTexto: string) => Promise<boolean>;
 }
 const CONFIG_TIPOS = {
   1: {
@@ -52,8 +52,7 @@ export default function Resumo(props : ResumoProps) {
 
         setSalvando(true);
         try {
-            await props.onSave(textoEditado);
-            setEditando(false);
+            if (await props.onSave(textoEditado)) setEditando(false);
         } finally {
             setSalvando(false);
         }
@@ -92,6 +91,7 @@ export default function Resumo(props : ResumoProps) {
                 ) : (
                     <button
                         type="button"
+                        aria-label={props.tipo === 2 ? "Editar perfil do aluno" : "Editar resumo da turma"}
                         onClick={iniciarEdicao}
                         className="bg-sunken cursor-pointer rounded-[100%] p-1 hover:bg-sunken-hover">
                         <img src={Lapis.src} aria-hidden="true" />

@@ -9,7 +9,6 @@ import {
   setSavedUserProfile,
   type UserProfile,
 } from "@/utils/apiClient";
-import { obterOpcoesComponente } from "@/utils/pei/opcoes";
 import type { DataRepository } from "./dataRepository";
 import {
   hojeDDMMAAAA,
@@ -36,66 +35,7 @@ const ENGAJAMENTO_ZERADO: EngajamentoMateria[] = [
   { rotulo: "Ciências", materia: "ciencias", percentual: 0 },
 ];
 
-function criarPeisDisciplinaNaoIniciada(): PeisPorDisciplinaResumo {
-  const perfil = getSavedUserProfile();
-  const opcoes = obterOpcoesComponente(
-    perfil?.tags?.length ? perfil.tags : perfil?.tags_areas,
-  );
-  const disciplinas: PeiDisciplinaItem[] = opcoes.map((op) => ({
-    id: op.value,
-    disciplina: op.label,
-    status: "nao_iniciado",
-  }));
-  return {
-    statusGeral: "NÃO INICIADA",
-    concluidos: 0,
-    total: disciplinas.length,
-    disciplinas,
-    ultimoEnvio: null,
-    proximoPeriodo: null,
-  };
-}
-
 const METAS_BIMESTRE_PADRAO: MetaBimestreItem[] = [];
-
-const INDICADORES_PADRAO: IndicadorDesenvolvimento[] = [
-  {
-    id: "autonomia",
-    titulo: "Autonomia nas Atividades",
-    escalaEsquerda: "Precisa de apoio",
-    escalaCentro: "Com pistas",
-    escalaDireita: "Faz sozinho",
-    nivel: 0,
-    cor: "warning",
-  },
-  {
-    id: "foco",
-    titulo: "Foco e Atenção",
-    escalaEsquerda: "Disperso",
-    escalaCentro: "Oscila",
-    escalaDireita: "Sustentado",
-    nivel: 0,
-    cor: "accent",
-  },
-  {
-    id: "regulacao",
-    titulo: "Regulação Emocional",
-    escalaEsquerda: "Sensível",
-    escalaCentro: "Em adaptação",
-    escalaDireita: "Estável",
-    nivel: 0,
-    cor: "info",
-  },
-  {
-    id: "engajamento",
-    titulo: "Engajamento com Adaptações",
-    escalaEsquerda: "Baixo",
-    escalaCentro: "Moderado",
-    escalaDireita: "Alto",
-    nivel: 0,
-    cor: "success",
-  },
-];
 
 function normalizarStatusPei(status?: string): StatusPeiDisciplina {
   const s = (status ?? "").toLowerCase();
@@ -1225,23 +1165,11 @@ export const apiRepository: DataRepository = {
   async getStudentInsights(alunoId: string, signal?: AbortSignal): Promise<StudentInsights> {
     const numId = parseNumeroId(alunoId);
     if (numId !== null && getAuthToken()) {
-      let resp: Response | null = null;
-      try {
-        resp = await apiAiGatewayOrDirect(
-          `/AI/dashboard/aluno/${numId}`,
-          `/alunos/${numId}/dashboard`,
-          { signal },
-        );
-      } catch {}
-
-      if (!resp || !resp.ok) {
-        try {
-          const respGateway = await apiDbFetch(`/AI/dashboard/aluno/${numId}`, { signal });
-          if (respGateway.ok) {
-            resp = respGateway;
-          }
-        } catch {}
-      }
+      const resp = await apiAiGatewayOrDirect(
+        `/AI/dashboard/aluno/${numId}`,
+        `/alunos/${numId}/dashboard`,
+        { signal },
+      );
       if (resp && resp.ok) {
         const dados = (await resp.json()) as {
           atividades_adaptadas?: number;
@@ -1291,8 +1219,8 @@ export const apiRepository: DataRepository = {
           }>;
         };
 
-        const peisPadrao = criarPeisDisciplinaNaoIniciada();
         const peisApi = dados.peis_por_disciplina;
+        if (!peisApi) throw new Error("Painel sem informações de PEI.");
         const disciplinasApi: PeiDisciplinaItem[] = (peisApi?.disciplinas ?? []).map(
           (d, idx): PeiDisciplinaItem => ({
             id: d.id ?? `pei_${idx}`,
@@ -1300,24 +1228,17 @@ export const apiRepository: DataRepository = {
             status: normalizarStatusPei(d.status),
           }),
         );
-        const disciplinasFinais =
-          disciplinasApi.length > 0 ? disciplinasApi : peisPadrao.disciplinas;
-        const peisPorDisciplina: PeisPorDisciplinaResumo = peisApi
-          ? {
-              statusGeral: peisApi.status_geral ?? "NÃO INICIADA",
-              concluidos: peisApi.concluidos ?? 0,
-              total:
-                disciplinasApi.length > 0
-                  ? (peisApi.total ?? disciplinasApi.length)
-                  : disciplinasFinais.length,
-              disciplinas: disciplinasFinais,
-              ultimoEnvio: peisApi.ultimo_envio ?? null,
-              proximoPeriodo: peisApi.proximo_periodo ?? null,
-              atrasado: Boolean(peisApi.atrasado ?? peisApi.prazo_expirado),
-              todosConcluidos: peisApi.todos_concluidos,
-              pendentes: peisApi.pendentes,
-            }
-          : peisPadrao;
+        const peisPorDisciplina: PeisPorDisciplinaResumo = {
+          statusGeral: peisApi.status_geral ?? "NÃO INICIADA",
+          concluidos: peisApi.concluidos ?? 0,
+          total: peisApi.total ?? disciplinasApi.length,
+          disciplinas: disciplinasApi,
+          ultimoEnvio: peisApi.ultimo_envio ?? null,
+          proximoPeriodo: peisApi.proximo_periodo ?? null,
+          atrasado: Boolean(peisApi.atrasado ?? peisApi.prazo_expirado),
+          todosConcluidos: peisApi.todos_concluidos,
+          pendentes: peisApi.pendentes,
+        };
 
         const metasRaw = dados.metas_bimestre ?? dados.metas;
         const metasDoBimestre: MetaBimestreItem[] = Array.isArray(metasRaw)
@@ -1340,7 +1261,7 @@ export const apiRepository: DataRepository = {
               nivel: Math.max(0, Math.min(5, Number(ind.nivel ?? 0))),
               cor: normalizarCorIndicador(ind.cor, idx),
             }))
-          : INDICADORES_PADRAO;
+          : [];
 
         return {
           atividadesAdaptadas: dados.atividades_adaptadas ?? 0,
@@ -1357,19 +1278,8 @@ export const apiRepository: DataRepository = {
           indicadoresDesenvolvimento,
         };
       }
-      console.warn(
-        `[getStudentInsights] Falha ao carregar dashboard do aluno ${numId} (HTTP ${resp?.status ?? "erro de rede/CORS"})`,
-      );
+      if (resp.status === 403) throw new ApiError("Acesso ao painel não autorizado.", 403);
     }
-    return {
-      atividadesAdaptadas: 0,
-      engajamento: 0,
-      peiGerado: 0,
-      resumo: "",
-      engajamentoPorMateria: ENGAJAMENTO_ZERADO,
-      peisPorDisciplina: criarPeisDisciplinaNaoIniciada(),
-      metasDoBimestre: METAS_BIMESTRE_PADRAO,
-      indicadoresDesenvolvimento: INDICADORES_PADRAO,
-    };
+    throw new Error("Não foi possível carregar o painel do aluno.");
   },
 };

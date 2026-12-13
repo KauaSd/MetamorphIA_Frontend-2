@@ -42,7 +42,6 @@ export default function MenuPei({
 
   useEffect(() => {
     if (!submenuBaixarAberto) {
-      setSubmenuVisivel(false);
       return;
     }
     const frame = requestAnimationFrame(() => setSubmenuVisivel(true));
@@ -136,6 +135,7 @@ export default function MenuPei({
             role="menuitem"
             onClick={() => {
               if (onBaixarDisciplina || onBaixarTodos) {
+                setSubmenuVisivel(false);
                 setSubmenuBaixarAberto((prev) => !prev);
               } else {
                 onBaixar?.();

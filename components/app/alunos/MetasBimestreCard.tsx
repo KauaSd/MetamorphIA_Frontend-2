@@ -1,6 +1,7 @@
 import type { MetaBimestreItem, StatusMetaBimestre } from "@/utils/data/types";
 
 interface MetasBimestreCardProps {
+  peiFeito: boolean;
   metas: MetaBimestreItem[];
 }
 
@@ -10,19 +11,19 @@ const CONFIG_STATUS_META: Record<
 > = {
   em_progresso: {
     rotulo: "Em progresso",
-    classe: "bg-surface-warning text-inverse",
+    classe: "bg-surface-warning text-ink",
   },
   a_iniciar: {
     rotulo: "A iniciar",
-    classe: "bg-surface-danger text-inverse",
+    classe: "bg-surface-danger text-ink",
   },
   atingida: {
     rotulo: "Atingida",
-    classe: "bg-surface-accent text-inverse",
+    classe: "bg-surface-accent text-ink",
   },
 };
 
-export default function MetasBimestreCard({ metas }: MetasBimestreCardProps) {
+export default function MetasBimestreCard({ metas, peiFeito }: MetasBimestreCardProps) {
   return (
     <div className="flex w-full flex-col gap-2.5 rounded-[50px] bg-surface-base px-8 py-4 lg:h-[257px]">
       <h2 className="font-(family-name:--font-text-me-one) text-xl text-primary sm:text-2xl lg:text-[24px] lg:leading-tight">
@@ -31,7 +32,9 @@ export default function MetasBimestreCard({ metas }: MetasBimestreCardProps) {
 
       {metas.length === 0 ? (
         <p className="py-3 text-center font-(family-name:--font-poppins) text-xs text-secondary">
-          As metas do bimestre serão definidas após a conclusão de todos os PEIs.
+          {peiFeito
+            ? "Ainda não há metas registradas para este bimestre."
+            : "Conclua os PEIs das disciplinas para visualizar as metas."}
         </p>
       ) : (
         <div className="flex max-h-[176px] flex-col gap-2 overflow-y-auto pr-2">

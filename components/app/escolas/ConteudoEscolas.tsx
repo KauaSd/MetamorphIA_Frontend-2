@@ -27,7 +27,9 @@ export default function ConteudoEscolas() {
     hydrated,
   } = useData();
   const [mostrarForm, setMostrarForm] = useState(false);
-  const [mostrarBoasVindasPro, setMostrarBoasVindasPro] = useState(false);
+  const [mostrarBoasVindasPro, setMostrarBoasVindasPro] = useState(
+    () => typeof window !== "undefined" && sessionStorage.getItem("metamorphia:boasVindasPro") === "1",
+  );
   const [busca, setBusca] = useState("");
   const [ordenacao, setOrdenacao] = useState("az");
   const [idEmEdicao, setIdEmEdicao] = useState<string | null>(null);
@@ -35,11 +37,10 @@ export default function ConteudoEscolas() {
   const { alerta, mostrar, limpar } = useAlerta();
 
   useEffect(() => {
-    if (sessionStorage.getItem("metamorphia:boasVindasPro") === "1") {
+    if (mostrarBoasVindasPro) {
       sessionStorage.removeItem("metamorphia:boasVindasPro");
-      setMostrarBoasVindasPro(true);
     }
-  }, []);
+  }, [mostrarBoasVindasPro]);
 
   const escolaEmEdicao = idEmEdicao
     ? escolas.find((escola) => escola.id === idEmEdicao)

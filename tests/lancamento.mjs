@@ -98,7 +98,8 @@ test("turma com série só permite salvar após escolher matéria", async t => {
 test("painel no celular não exige rolagem horizontal e diferencia ausência de registro", async t => {
   const page = await painel(t);
   await page.setViewportSize({width:390,height:844});
-  await page.getByText("Sem observação registrada",{exact:true}).waitFor();
+  await page.getByText("Nenhum indicador registrado",{exact:true}).waitFor({timeout:4000});
+  assert.equal(await page.locator('img[src*="indicadores-vazio"]').count(),1);
   await page.getByText("Ainda não há metas registradas para este bimestre.",{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth));
 });
@@ -132,16 +133,19 @@ test("acompanhamento compara observações da mesma matéria e valida sugestão 
     }
     return route.fulfill({json:registros,headers});
   });
-  await page.route("**/AI/perguntar", route=>{
-    const {pergunta} = route.request().postDataJSON();
-    assert.ok(pergunta.includes("Matemática"));
-    assert.doesNotMatch(pergunta,/Estudante QA|Com apoio constante|Com uma pista/);
+  await page.route("**/AI/acompanhamento/aluno/7/sugestao", route=>{
+    assert.deepEqual(route.request().postDataJSON(),{
+      disciplina:"Matemática",foco:"Foco e atenção",bimestre:2,observacao:"Com uma pista"
+    });
     return route.fulfill({json:{resposta:"Usar tampinhas."},headers});
   });
   await page.reload();
   const botao = name=>page.getByRole("button",{name,exact:true});
   await botao("Novo registro").click();
-  await page.getByRole("combobox", {name:"Bimestre", exact:true}).selectOption("2");
+  await botao("Bimestre: 1º bimestre").click();
+  await botao("2º bimestre").click();
+  await botao("Foco: Autonomia nas atividades").click();
+  await botao("Foco e atenção").click();
   await page.getByLabel("Observação", {exact:true}).fill("Com uma pista");
   await botao("Gerar sugestão").click();
   await botao("Revisar").click();
@@ -152,6 +156,7 @@ test("acompanhamento compara observações da mesma matéria e valida sugestão 
   for(const texto of ["Com apoio constante","Com uma pista","Usar cartões."])
     await page.getByText(texto,{exact:true}).waitFor();
   assert.equal(registros.length,2);
+  assert.equal(registros[0].bimestre,2);
 });
 
 test("política explica os registros bimestrais e o processamento externo de IA", async t => {
@@ -432,4 +437,41 @@ test("Institucional volta à compra depois do login",async t=>{
  await page.getByRole("button",{name:"Entrar",exact:true}).click();
  await page.getByRole("button",{name:/6 meses/}).waitFor();
  assert.equal(new URL(page.url()).pathname,"/planos/institucional");
+});
+
+test("disciplina usa o menu do site e fica bloqueada durante o registro",async t=>{
+ const page=await painel(t);
+ await page.route("**/turma",route=>route.fulfill({headers:{"access-control-allow-origin":origin},json:[
+  {id_turma:1,nome_turma:"3º A",id_escola:1,disciplinas:["Matemática","Geografia"]}
+ ]}));
+ await page.reload();
+ const botao=name=>page.getByRole("button",{name,exact:true});
+ await botao("Disciplina: Matemática").click({timeout:5000});
+ await botao("Geografia").click();
+ await botao("Novo registro").click();
+ assert.ok(await botao("Disciplina: Geografia").isDisabled());
+ await botao("Cancelar").click();
+ assert.ok(await botao("Disciplina: Geografia").isEnabled());
+});
+
+test("chat mantém a orientação legível no celular", async t=>{
+ const page=await painel(t);
+ await page.setViewportSize({width:390,height:844});
+ await page.route("**/{AI/chat/aluno/7,alunos/7/chat}",route=>route.fulfill({json:{conversa_id:"teste",resposta:`Eu começaria separando a explicação da jogada. Pelo que você descreveu, talvez a dificuldade esteja em acompanhar a fala e mover a peça ao mesmo tempo. Vale conferir isso antes de concluir que ele ainda não sabe contar.
+
+**Faça uma rodada junto com ele.** Mostre três pontos no dado e avance três casas devagar, tocando em cada uma. Depois, devolva a peça, deixe o dado à vista e diga apenas “Agora é sua vez”. Dê tempo para ele tentar.
+
+**Observe se ele avança uma casa por ponto.** Se conseguir com menos fala, mantenha a pista visual e reduza a ajuda aos poucos. Se ainda pular casas, experimente duas tampinhas. A cada casa, ele afasta uma tampinha. Assim, consegue ver quantos movimentos faltam.`},headers:{"access-control-allow-origin":origin}}));
+ await page.route("**/conversas/recentes**",route=>route.fulfill({json:[{conversa_id:"teste",id_aluno:7,titulo:"Contagem"}],headers:{"access-control-allow-origin":origin}}));
+ await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+ await page.getByText("Estudante QA",{exact:true}).first().waitFor({state:"attached",timeout:4000});
+ const input=page.getByRole("textbox").last();
+ await input.fill("Como adapto o jogo de contagem? Ele se perde quando precisa ouvir as regras e mover a peça ao mesmo tempo.");
+ await page.getByRole("button",{name:"Enviar mensagem"}).click();
+ await page.getByText(/consegue ver quantos movimentos faltam/).waitFor({timeout:9000});
+ const trecho=page.getByText("Faça uma rodada junto com ele.",{exact:true});
+ await trecho.waitFor({timeout:9000});
+ const bolha=trecho.locator("../../..");
+ assert.equal(await bolha.locator("p").count(),3);
+ assert.ok(await bolha.evaluate(el=>el.scrollWidth<=el.clientWidth && getComputedStyle(el).borderTopLeftRadius==="36px"));
 });

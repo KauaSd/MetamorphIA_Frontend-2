@@ -845,14 +845,14 @@ export default function ConteudoChat() {
                         </div>
                       ) : (
                       <div
-                        className={`max-w-[75%] break-words rounded-t-[70px] px-6 py-4 ${
+                        className={`min-w-0 max-w-[94%] break-words rounded-t-[36px] px-5 py-4 sm:max-w-[80%] sm:px-6 ${
                           bolha.autor === "professor"
-                            ? "rounded-bl-[70px] bg-sunken"
-                            : "rounded-br-[70px] bg-surface-base"
+                            ? "rounded-bl-[36px] bg-sunken sm:max-w-[75%]"
+                            : "rounded-br-[36px] bg-surface-base"
                         }`}
                       >
                         {bolha.streaming && !bolha.texto && <Dots />}
-                        <div className="flex flex-col gap-3 text-sm leading-relaxed sm:text-base">
+                        <div className="flex min-w-0 flex-col gap-3 text-sm sm:text-base leading-[1.65] sm:leading-[1.65]">
                           <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
                             components={{
@@ -875,6 +875,13 @@ export default function ConteudoChat() {
                                   {children}
                                 </strong>
                               ),
+                              table: ({ children }) => (
+                                <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela da conversa">
+                                  <table className="w-full border-collapse text-left text-sm">{children}</table>
+                                </div>
+                              ),
+                              th: ({ children }) => <th className="min-w-28 border-b border-sunken px-3 py-2 font-semibold">{children}</th>,
+                              td: ({ children }) => <td className="min-w-28 border-b border-sunken px-3 py-2 align-top">{children}</td>,
                               hr: () => <hr className="my-1 border-sunken" />,
                             }}
                           >

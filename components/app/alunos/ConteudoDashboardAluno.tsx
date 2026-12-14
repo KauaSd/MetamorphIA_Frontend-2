@@ -14,7 +14,7 @@ import {
 import { updateAluno, deleteAluno, type Resultado } from "@/utils/data/controller";
 import { ApiError } from "@/utils/data/apiRepository";
 import { repository } from "@/utils/data/dataRepository";
-import { apiDbFetch, getAuthToken, parseNumeroId } from "@/utils/apiClient";
+import { apiDbFetch, baixarArquivoDeAnexo, getAuthToken, parseNumeroId } from "@/utils/apiClient";
 import { baixarPeiAlunoPorFiltro, peiService } from "@/utils/pei/service";
 import { ALERTAS } from "@/utils/alertas";
 import Resumo from "@/components/app/alunos/Resumo";
@@ -207,10 +207,8 @@ export default function ConteudoDashboardAluno() {
         respostas: {},
       });
       if (gerado?.anexo) {
-        const baixouGerado = await peiService.baixarUltimoPeiAluno(aluno);
-        if (baixouGerado) {
-          mostrar(ALERTAS.ALTERACAO_PEI);
-        }
+        baixarArquivoDeAnexo(gerado.anexo);
+        mostrar(ALERTAS.ALTERACAO_PEI);
       }
     } catch (erro) {
       mostrar({

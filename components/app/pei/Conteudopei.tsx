@@ -10,7 +10,7 @@ import InfoNotice from "@/components/app/pei/InfoNotice"
 import ChatInput from "@/components/app/pei/ChatInput"
 import Icon from "@/public/icon.png"
 import { OPCOES_PERIODO, componenteLabel, obterOpcoesComponente } from "@/utils/pei/opcoes"
-import { getSavedUserProfile } from "@/utils/apiClient"
+import { baixarArquivoDeAnexo, getSavedUserProfile } from "@/utils/apiClient"
 import { letraDaOpcao } from "@/utils/pei/types"
 import { peiService } from "@/utils/pei/service"
 import type { Aluno, AnexoMensagem } from "@/utils/data/types"
@@ -195,6 +195,7 @@ function ConteudopeiConteudo({
                 }
                 if (gerado?.anexo) {
                     anexosGerados = [gerado.anexo]
+                    baixarArquivoDeAnexo(gerado.anexo)
                 }
                 respostasGeraisDoc = gerado?.respostasGerais
                 todosConcluidos = gerado?.todosPeisConcluidos

@@ -1,3 +1,4 @@
+import BoxVazio from "@/components/common/BoxVazio";
 import Encaracolado from "@/components/common/Encaracolado";
 import AstroidSvg from "@/public/astroid.svg";
 import EncaracoladoDesenvolvimentoSvg from "@/public/encaracolado_desenvolvimento.svg";
@@ -33,11 +34,24 @@ export default function IndicadoresDesenvolvimentoCard({
           </h2>
           <Encaracolado src={AstroidSvg.src} className="h-4 w-4 shrink-0" />
         </div>
-        <p className="font-(family-name:--font-poppins) text-xs text-secondary sm:text-sm min-[1800px]:text-[14px]">
-          {indicadores.length ? "Níveis registrados no perfil do estudante" : "Sem observação registrada"}
-        </p>
+        {indicadores.length > 0 && (
+          <p className="font-(family-name:--font-poppins) text-xs text-secondary sm:text-sm min-[1800px]:text-[14px]">
+            Níveis registrados no perfil do estudante
+          </p>
+        )}
       </div>
 
+      {indicadores.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center font-(family-name:--font-poppins)">
+          <BoxVazio
+            icone="/indicadores-vazio.svg"
+            titulo="Nenhum indicador registrado"
+            descricao="Os indicadores aparecerão aqui quando houver níveis de desenvolvimento registrados no perfil do aluno."
+            comMargemHorizontal={false}
+            acao={null}
+          />
+        </div>
+      ) : (
       <div className="flex flex-1 flex-col justify-between gap-4">
         {indicadores.map((ind) => {
           const nivel = Math.max(0, Math.min(TOTAL_NIVEIS, ind.nivel ?? 0));
@@ -90,6 +104,7 @@ export default function IndicadoresDesenvolvimentoCard({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

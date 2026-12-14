@@ -11,6 +11,7 @@ export interface DropDownOption {
 
 interface DropDownProps {
   options: DropDownOption[];
+  label?: string;
   small?: boolean;
   value?: string;
   values?: string[];
@@ -30,6 +31,7 @@ interface DropDownProps {
 
 export default function DropDown({
   options,
+  label,
   small = false,
   value,
   values,
@@ -236,6 +238,8 @@ export default function DropDown({
       <button
         type="button"
         disabled={disabled}
+        aria-label={label ? `${label}: ${labelExibicao}` : undefined}
+        aria-expanded={isOpen}
         onClick={() => {
           if (!disabled) setIsOpen((prev) => !prev);
         }}

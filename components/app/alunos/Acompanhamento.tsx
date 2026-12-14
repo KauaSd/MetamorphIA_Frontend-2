@@ -1,5 +1,6 @@
 "use client";
 
+import DropDown from "@/components/common/DropDown";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiDbFetch, parseNumeroId } from "@/utils/apiClient";
@@ -17,9 +18,12 @@ type Props = { alunoId: string; serie?: string; materias: string[] };
 const botao = "cursor-pointer rounded-full bg-surface-accent px-5 py-1.5 text-lg text-ink font-(family-name:--font-text-me-one) disabled:opacity-50";
 const campo = "block w-full rounded-2xl bg-surface-base px-3 py-2 mt-1 text-primary";
 const caixa = "min-w-0 rounded-[24px] bg-surface-muted px-5 py-4 wrap-anywhere";
+const estiloMenu = { font: "poppins", textSize: "text-sm", lineHeight: "leading-5" } as const;
+const bimestres = [1, 2, 3, 4].map(n => ({ value: String(n), label: n + "º bimestre" }));
+const opcao = (value: string) => ({ value, label: value });
 const focos = ["Autonomia nas atividades", "Foco e atenção", "Regulação emocional", "Engajamento com adaptações"];
 
-export default function Acompanhamento({ alunoId, serie, materias }: Props) {
+export default function Acompanhamento({ alunoId, materias }: Props) {
   const id = parseNumeroId(alunoId);
   const url = `/Alunos/${id}/acompanhamento`;
   const [materia, selecionar] = useState("");
@@ -59,10 +63,17 @@ export default function Acompanhamento({ alunoId, serie, materias }: Props) {
     aguardar("Gerando sugestão…");
     avisar("");
     try {
-      const anoEscolar = serie?.match(/^[1-5]/)?.[0];
-      const turma = anoEscolar ? anoEscolar + "º ano" : "Ensino Fundamental I";
-      const pergunta = `Sugira uma atividade curta de ${disciplina} para o ${turma}, com foco em ${foco}. Em até três frases, explique o que o professor pode propor na próxima aula. Não presuma fatos sobre o aluno.`;
-      const r = await apiDbFetch("/AI/perguntar", {method:"POST", body:JSON.stringify({pergunta})});
+      const r = await apiDbFetch(`/AI/acompanhamento/aluno/${id}/sugestao`, {
+        method: "POST",
+        body: JSON.stringify({ disciplina, foco, bimestre: periodo, observacao: texto.trim() }),
+      });
+      if (r.status === 422) {
+        const { detail } = await r.json();
+        if (typeof detail === "string") {
+          avisar(detail);
+          return;
+        }
+      }
       if (!r.ok) throw new Error();
       const { resposta } = await r.json();
       if (typeof resposta !== "string" || !resposta.trim()) throw new Error();
@@ -97,10 +108,9 @@ export default function Acompanhamento({ alunoId, serie, materias }: Props) {
     <section className="rounded-[50px] bg-surface-base px-6 py-4 text-primary sm:px-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-(family-name:--font-text-me-one) text-xl sm:text-2xl">Acompanhamento do bimestre</h2>
-        {materias.length > 1 && <select aria-label="Disciplina" className="rounded-full bg-surface-muted px-3 py-1" disabled={editando}
-          value={disciplina} onChange={e=>selecionar(e.target.value)}>
-          {materias.map(m=><option key={m}>{m}</option>)}
-        </select>}
+        {materias.length > 1 && <DropDown {...estiloMenu} small label="Disciplina"
+          options={materias.map(opcao)} disabled={editando}
+          value={disciplina} onChange={selecionar} />}
         {!editando && historico.isSuccess && <button className={botao} onClick={()=>{
           definirPeriodo(atual?.ano === ano ? atual.bimestre : 1);
           editar(true);
@@ -113,9 +123,11 @@ export default function Acompanhamento({ alunoId, serie, materias }: Props) {
             <fieldset disabled={Boolean(espera)} className="grid min-w-0 gap-4 md:grid-cols-2">
               <div className={caixa}>
                 <strong>{disciplina} · {ano}</strong>
-                <label className="mt-2 block">Bimestre<select className={campo} value={periodo} onChange={e=>definirPeriodo(Number(e.target.value))}>
-                  {[1,2,3,4].map(n=><option key={n} value={n}>{n}º bimestre</option>)}
-                </select></label>
+                <div className="mt-2">
+                  <span className="mb-1 block">Bimestre</span>
+                  <DropDown {...estiloMenu} label="Bimestre" options={bimestres}
+                    value={String(periodo)} onChange={valor => { definirPeriodo(Number(valor)); definir(""); revisar(false); }} />
+                </div>
                 <label className="mt-2 block">Observação<textarea className={campo} rows={4} maxLength={2000} value={texto} onChange={e=>escrever(e.target.value)} /></label>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <button className={botao} disabled={!texto.trim()} onClick={()=>void salvar(false)}>Salvar só observação</button>
@@ -125,9 +137,11 @@ export default function Acompanhamento({ alunoId, serie, materias }: Props) {
               <div className={caixa}>
                 <strong>Sugestão da IA para a próxima aula</strong>
                 {!sugestao && !revisando ? <>
-                  <label className="my-3 block">Foco<select className={campo} value={foco} onChange={e=>escolher(e.target.value)}>
-                    {focos.map(f=><option key={f}>{f}</option>)}
-                  </select></label>
+                  <div className="mt-2 mb-3">
+                    <span className="mb-1 block">Foco</span>
+                    <DropDown {...estiloMenu} label="Foco" options={focos.map(opcao)}
+                      value={foco} onChange={escolher} />
+                  </div>
                   <button className={botao} onClick={()=>void gerar()}>Gerar sugestão</button>
                 </> : <>
                   {revisando ? <label className="mt-2 block">Sugestão para a próxima aula<textarea rows={5} className={campo} maxLength={4000} value={sugestao} onChange={e=>definir(e.target.value)} /></label> :

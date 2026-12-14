@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import PersonSearch from "@/public/person_search.svg";
 
 interface BoxVazioProps {
+  icone?: string;
   titulo: string;
   descricao: string;
   acao: ReactNode;
@@ -9,6 +10,7 @@ interface BoxVazioProps {
 }
 
 export default function BoxVazio({
+  icone = PersonSearch.src,
   titulo,
   descricao,
   acao,
@@ -22,7 +24,7 @@ export default function BoxVazio({
     >
       <div className="bg-surface-accent w-14 sm:w-20 md:w-[100px] aspect-square shrink-0 rounded-full flex items-center justify-center">
         <img
-          src={PersonSearch.src}
+          src={icone}
           className="w-8 h-8 sm:w-10 sm:h-10 md:w-[60px] md:h-[60px]"
           alt=""
         />

@@ -96,6 +96,13 @@ export function resolverRotaInicialPosLogin(perfil: UserProfile | null | undefin
   return "/alunos";
 }
 
+export function destinoAposLogin(padrao: string): string {
+  const plano = new URLSearchParams(window.location.search).get("plano");
+  if (plano === "pro") return "/planos/comprar";
+  if (plano === "institucional") return "/planos/institucional?comprar=1";
+  return padrao;
+}
+
 export function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
@@ -290,8 +297,9 @@ export async function renovarTokenJwt(): Promise<string | null> {
         body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
       });
 
+      if (getRefreshToken() !== refreshToken) return getAuthToken();
       if (!resp.ok) {
-        clearAuthSession();
+        if (resp.status === 401) clearAuthSession();
         return null;
       }
 
@@ -299,8 +307,8 @@ export async function renovarTokenJwt(): Promise<string | null> {
         access_token?: string;
         refresh_token?: string | null;
       };
+      if (getRefreshToken() !== refreshToken) return getAuthToken();
       if (!dados.access_token) {
-        clearAuthSession();
         return null;
       }
 
@@ -367,14 +375,15 @@ async function apiFetchComBase(
     const renovado = getRefreshToken() ? await renovarTokenJwt() : null;
     if (renovado) {
       resp = await executarFetchComBase(baseUrl, endpoint, init, renovado);
-    } else {
-      setAuthToken(null);
-      setRefreshToken(null);
+    } else if (!getRefreshToken() && (!getAuthToken() || getAuthToken() === token)) {
+      clearAuthSession();
       if (
         typeof window !== "undefined" &&
         !window.location.pathname.startsWith("/auth/")
       ) {
-        window.location.href = "/auth/login";
+        const rota = window.location.pathname;
+        window.location.replace(rota === "/planos/comprar" ? "/auth/login?plano=pro" :
+          rota === "/planos/institucional" ? "/auth/login?plano=institucional" : "/auth/login");
       }
     }
   }

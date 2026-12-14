@@ -99,7 +99,7 @@ const CONFIG_PLANOS: Record<PlanoId, PlanoConfig> = {
     },
 };
 
-export default function Planos({ tipo, className }: { tipo: PlanoId; className?: string }) {
+export default function Planos({ tipo, className, hrefCompra }: { hrefCompra?: string; tipo: PlanoId; className?: string }) {
     // dados do plano pedido, cai no basico se o tipo nao existir
     const c = CONFIG_PLANOS[tipo] ?? CONFIG_PLANOS.basico;
 
@@ -138,7 +138,7 @@ export default function Planos({ tipo, className }: { tipo: PlanoId; className?:
             </div>
             {c.temBotao ? (
                 <div className="mt-auto mb-3 pt-5">
-                    <ButtonLink href={c.botao.href} className={`font-(family-name:--font-text-me-one) text-[12px] sm:text-[20px] ${c.botao.className ?? ""}`}>
+                    <ButtonLink href={hrefCompra ?? c.botao.href} className={`font-(family-name:--font-text-me-one) text-[12px] sm:text-[20px] ${c.botao.className ?? ""}`}>
                         {c.botao.texto}
                     </ButtonLink>
                 </div>

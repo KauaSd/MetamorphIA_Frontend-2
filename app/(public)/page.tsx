@@ -1,5 +1,6 @@
 "use client"
 
+import { useRetomarSessao } from "@/utils/useRetomarSessao";
 import Image from "next/image";
 import ButtonLink from "@/components/common/ButtonLink";
 import ImgRabisco from "@/public/ImgRabisco.svg";
@@ -13,6 +14,7 @@ import * as React from "react";
 import Planos from "@/components/public/Planos"
 
 export default function Home() {
+  useRetomarSessao();
   const [isOpenf1, setIsOpenf1] = React.useState(false);
   const [isOpenf2, setIsOpenf2] = React.useState(false);
   const [isOpenf3, setIsOpenf3] = React.useState(false);
@@ -211,7 +213,7 @@ export default function Home() {
           </div>
           <div className="mt-15 flex w-full max-w-[1200px] flex-col items-center gap-6 self-center lg:grid lg:grid-cols-3 lg:items-stretch lg:gap-8">
             <Planos tipo="basico" className="min-h-0 md:w-full" />
-            <Planos tipo="pro" className="min-h-0 md:w-full" />
+            <Planos tipo="pro" hrefCompra="/auth/login?plano=pro" className="min-h-0 md:w-full" />
             <Planos tipo="institucional" className="min-h-0 md:w-full" />
           </div>
           </div>

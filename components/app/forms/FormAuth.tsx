@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { destinoAposLogin } from "@/utils/apiClient";
+import { useState, useSyncExternalStore } from "react";
 import Input from "@/components/common/Input";
 import CheckBox from "@/components/common/CheckBox";
 import Toast from "@/components/common/Toast";
@@ -32,8 +33,21 @@ import {
 } from "@/utils/apiClient";
 
 
+function observarNavegacao(atualizar: () => void) {
+  window.addEventListener("popstate", atualizar);
+  return () => window.removeEventListener("popstate", atualizar);
+}
+
+function usePlanoDeOrigem() {
+  return useSyncExternalStore(observarNavegacao, () => {
+    const plano = new URLSearchParams(window.location.search).get("plano");
+    return plano === "pro" || plano === "institucional" ? "?plano=" + plano : "";
+  }, () => "");
+}
+
 export function FormLogin() {
   const router = useRouter();
+  const origem = usePlanoDeOrigem();
   const [identificador, setIdentificador] = useState("");
   const [senha, setSenha] = useState("");
   const [alerta, setAlerta] = useState<MensagemAlerta | null>(null);
@@ -100,7 +114,7 @@ export function FormLogin() {
       } catch {}
 
       setAlerta(null);
-      router.push(rotaDestino);
+      router.replace(destinoAposLogin(rotaDestino));
     } catch {
       setAlerta({
         tom: "danger",
@@ -152,7 +166,7 @@ export function FormLogin() {
 
         {/* link para recuperar a senha */}
         <div className="flex flex-col items-end">
-          <Link href="/auth/recuperaSenha">
+          <Link href={"/auth/recuperaSenha" + origem}>
             <p className="text-right text-sm text-secondary">
               <u>
                 <b>Esqueci a senha</b>
@@ -165,7 +179,7 @@ export function FormLogin() {
         {/* link para o cadastro */}
         <div className="text-sm text-secondary flex flex-row items-center justify-center gap-1">
           <p> Não tem uma conta? </p>
-          <Link href="/auth/cadastro">
+          <Link href={"/auth/cadastro" + origem}>
             <p className="cursor-pointer">
               {" "}
               <u>
@@ -181,6 +195,7 @@ export function FormLogin() {
 
 export function FormCadastro() {
   const router = useRouter();
+  const origem = usePlanoDeOrigem();
   // telefone e e-mail no mesmo campo: a deteccao acontece na validacao
   const [contato, setContato] = useState("");
   const [senha, setSenha] = useState("");
@@ -272,7 +287,7 @@ export function FormCadastro() {
       }
 
       setAlerta(null);
-      router.push("/auth/login");
+      router.push("/auth/login" + origem);
     } catch {
       setAlerta({
         tom: "danger",
@@ -344,7 +359,7 @@ export function FormCadastro() {
         {/* link para o login */}
         <div className="text-sm text-secondary flex flex-row items-center justify-center gap-1">
           <p>Já tem uma conta?</p>
-          <Link href="/auth/login">
+          <Link href={"/auth/login" + origem}>
             <p className="cursor-pointer">
               {" "}
               <u>
@@ -360,6 +375,7 @@ export function FormCadastro() {
 
 export function FormRecuperaSenha() {
   const router = useRouter();
+  const origem = usePlanoDeOrigem();
   const [email, setEmail] = useState("");
   const [alerta, setAlerta] = useState<MensagemAlerta | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -399,7 +415,7 @@ export function FormRecuperaSenha() {
 
       setPendingResetIdentifier(identificadorLimpo);
       setAlerta(null);
-      router.push("/auth/token");
+      router.push("/auth/token" + origem);
     } catch {
       setAlerta({
         tom: "danger",
@@ -444,7 +460,7 @@ export function FormRecuperaSenha() {
         {/* botoes voltar e proximo */}
         <div className="flex gap-5">
           <ButtonLink
-            href="/auth/login"
+            href={"/auth/login" + origem}
             className="bg-surface-inverse text-inverse"
           >
             Voltar
@@ -458,6 +474,7 @@ export function FormRecuperaSenha() {
 
 export function FormToken() {
   const router = useRouter();
+  const origem = usePlanoDeOrigem();
   const [value, setValue] = useState("");
   const [alerta, setAlerta] = useState<MensagemAlerta | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -503,7 +520,7 @@ export function FormToken() {
       const dados = (await resp.json()) as { reset_token: string };
       setPendingResetToken(dados.reset_token);
       setAlerta(null);
-      router.push("/auth/alterarSenha");
+      router.push("/auth/alterarSenha" + origem);
     } catch {
       setAlerta({
         tom: "danger",
@@ -555,7 +572,7 @@ export function FormToken() {
         {/* botoes voltar e verificar */}
         <div className="flex gap-5">
           <ButtonLink
-            href="/auth/recuperaSenha"
+            href={"/auth/recuperaSenha" + origem}
             className="bg-surface-inverse text-inverse"
           >
             Voltar
@@ -581,6 +598,7 @@ function Slot( props: SlotProps){
 }
 
 export function FormSenhaAlterada() {
+  const origem = usePlanoDeOrigem();
   return(
       <div className="flex w-full max-w-md flex-col gap-6 rounded-[40px] bg-surface-base p-5 shadow-md sm:gap-6 sm:rounded-[70px] sm:p-8">
         {/* titulo e texto de instrucao */}
@@ -592,7 +610,7 @@ export function FormSenhaAlterada() {
         {/* botoes voltar e proximo */}
         <div className="flex gap-5">
           <ButtonLink
-            href="/auth/login">
+            href={"/auth/login" + origem}>
             Ir para login
           </ButtonLink>
       </div>

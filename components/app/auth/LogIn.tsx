@@ -1,5 +1,7 @@
 "use client";
 
+import { destinoAposLogin } from "@/utils/apiClient";
+import { useRetomarSessao } from "@/utils/useRetomarSessao";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Microsoft from "@/public/iconeMicrosoft.svg";
@@ -60,6 +62,7 @@ function abrirPopupOAuth(url: string, nome: string): Promise<URLSearchParams | n
 }
 
 export default function LogIn() {
+  useRetomarSessao();
   const router = useRouter();
   const [carregando, setCarregando] = useState(false);
   const [alerta, setAlerta] = useState<MensagemAlerta | null>(null);
@@ -77,7 +80,7 @@ export default function LogIn() {
         rotaDestino = resolverRotaInicialPosLogin(me);
       }
     } catch {}
-    router.push(rotaDestino);
+    router.replace(destinoAposLogin(rotaDestino));
   }
 
   async function autenticarGoogle() {

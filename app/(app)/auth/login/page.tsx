@@ -6,7 +6,7 @@ export default function Login() {
     // container que centraliza o formulario na tela
     <div className="flex min-h-full flex-1 flex-col justify-center py-6">
       {/* area do formulario */}
-      <div className="relative flex w-full items-stretch justify-center overflow-hidden px-4 sm:px-6">
+      <div className="relative flex w-full items-stretch justify-center px-4 sm:px-6">
         <FormLogin />
       </div>
 

@@ -152,9 +152,19 @@ export default function InstitucionalPage() {
     }
   };
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("comprar") === "1" && getAuthToken()) {
+      setEtapa("checkout");
+    }
+  }, []);
+
   const handleContinuar = () => {
     if (tamanho === "2-ou-mais") {
       setEtapa("fale-conosco");
+      return;
+    }
+    if (!getAuthToken()) {
+      router.push("/auth/login?plano=institucional");
       return;
     }
     setEtapa("checkout");

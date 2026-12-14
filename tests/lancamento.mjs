@@ -29,7 +29,7 @@ async function pagina(t, dados = {}) {
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.continue();
-    return route.fulfill({json:dados[url.pathname === "/alunos/7/dashboard" ? "/AI/dashboard/aluno/7" : url.pathname] ?? [], headers:{"access-control-allow-origin":origin}});
+    return route.fulfill({json:dados[url.pathname === "/alunos/7/dashboard" ? "/AI/dashboard/aluno/7" : url.pathname] ?? [], headers:{"access-control-allow-origin":origin,"access-control-allow-credentials":"true"}});
   });
   return page;
 }
@@ -325,4 +325,111 @@ test("retorno institucional aguarda a liberação do contrato",async t=>{
  await page.goto(origin+"/planos/institucional?status=approved");
  await page.waitForURL("**/escolas",{timeout:10000});
  assert.ok(consultas>=2);
+});
+
+test("sessão salva volta ao painel e renova o acesso ao reabrir o login",async t=>{
+ const page=await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal",tutorial_visto:true},
+ "/autenticar/refresh":{access_token:"renovado",refresh_token:"novo"}});
+ await page.goto(origin+"/auth/login");
+ await page.evaluate(()=>{
+   localStorage.setItem("metamorphia:auth:token","a."+btoa(JSON.stringify({exp:1}))+".b");
+   localStorage.setItem("metamorphia:auth:refresh_token","anterior");
+ });
+ await page.goto(origin+"/");
+ await page.waitForURL("**/alunos",{timeout:4000});
+ assert.equal(await page.evaluate(()=>localStorage.getItem("metamorphia:auth:refresh_token")),"novo");
+ await page.goto(origin+"/auth/login");
+ await page.waitForURL("**/alunos",{timeout:4000});
+});
+
+test("Comprar exige login e retoma o Pro, e sair impede nova entrada", async t=>{
+ const page=await pagina(t,{
+   "/autenticar/login":{access_token:"sessao",refresh_token:"renovar"},
+   "/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal",tutorial_visto:true}
+ });
+ await page.goto(origin+"/");
+ await page.getByText("Comprar",{exact:true}).first().click();
+ await page.getByPlaceholder("Digite sua senha").waitFor();
+ assert.equal(new URL(page.url()).pathname,"/auth/login");
+ await page.getByPlaceholder("Digite seu telefone ou e-mail").fill("docente@example.org");
+ await page.getByPlaceholder("Digite sua senha").fill("Ficticia!123");
+ await page.getByRole("button",{name:"Entrar",exact:true}).click();
+ await page.waitForURL("**/planos/comprar",{timeout:5000});
+ await page.getByRole("button",{name:/6 meses/}).waitFor();
+ await page.goto(origin+"/escolas");
+ await page.getByRole("button",{name:"Configurações"}).first().click();
+ await page.getByText("Conta",{exact:true}).first().click();
+ await page.getByRole("button",{name:"Sair",exact:true}).first().click();
+ await page.getByRole("button",{name:"Sair",exact:true}).last().click();
+ await page.waitForURL("**/auth/login",{timeout:5000});
+ assert.equal(await page.evaluate(()=>localStorage.getItem("metamorphia:auth:refresh_token")),null);
+ await page.goto(origin+"/planos/comprar");
+ await page.getByPlaceholder("Digite sua senha").waitFor();
+});
+
+test("login mantém a sombra do cartão visível",async t=>{
+ const page=await pagina(t);
+ await page.goto(origin+"/auth/login");
+ assert.equal(await page.locator("form").evaluate(el=>getComputedStyle(el.parentElement).overflow),"visible");
+});
+
+test("falha temporária de renovação não apaga a sessão",async t=>{
+ const page=await pagina(t);
+ await page.route("**/autenticar/refresh",route=>route.fulfill({status:503,json:{},headers:{"access-control-allow-origin":origin,"access-control-allow-credentials":"true"}}));
+ await page.route("**/autenticar/me",route=>route.fulfill({status:401,json:{},headers:{"access-control-allow-origin":origin}}));
+ await page.addInitScript(()=>{
+  localStorage.setItem("metamorphia:auth:token","local");
+  localStorage.setItem("metamorphia:auth:refresh_token","persistir");
+ });
+ const renovacao=page.waitForResponse(r=>r.url().endsWith("/autenticar/refresh")&&r.request().method()==="POST",{timeout:5000});
+ await page.goto(origin+"/auth/login");
+ await (await renovacao).finished();
+ await page.getByPlaceholder("Digite sua senha").waitFor();
+ assert.equal(await page.evaluate(()=>localStorage.getItem("metamorphia:auth:refresh_token")),"persistir");
+});
+
+test("nova janela restaura sessão salva e volta ao painel sem senha",async t=>{
+ const original=await pagina(t);
+ await original.goto(origin+"/auth/login");
+ await original.evaluate(()=>localStorage.setItem("metamorphia:auth:refresh_token","valido"));
+ const storageState=await original.context().storageState();
+ await original.close();
+ const janela=await browser.newPage({storageState,serviceWorkers:"block"});
+ t.after(()=>janela.close());
+ await janela.route("**/*",route=>{
+   const url=new URL(route.request().url());
+   if(url.origin===origin)return route.continue();
+   const json=url.pathname==="/autenticar/refresh"?{access_token:"novo",refresh_token:"rotacionado"}:
+     url.pathname==="/autenticar/me"?{id_usuario:3,nome_usuario:"Maria",tipo_usuario:"normal",tutorial_visto:true}:[];
+   return route.fulfill({json,headers:{"access-control-allow-origin":origin,"access-control-allow-credentials":"true"}});
+ });
+ await janela.goto(origin+"/");
+ await janela.waitForURL("**/alunos",{timeout:5000});
+ assert.equal(await janela.evaluate(()=>localStorage.getItem("metamorphia:auth:refresh_token")),"rotacionado");
+});
+
+test("Comprar na home abre o login diretamente e preserva o plano no cadastro",async t=>{
+ const page=await pagina(t);
+ await page.goto(origin+"/");
+ const comprar=page.getByRole("link",{name:"Comprar",exact:true}).first();
+ assert.equal(await comprar.getAttribute("href"),"/auth/login?plano=pro");
+ await comprar.click();
+ await page.getByText("Cadastre-se",{exact:true}).click();
+ await page.waitForURL("**/auth/cadastro?plano=pro",{timeout:4000});
+ assert.equal(await page.locator('a[href="/auth/login?plano=pro"]').count(),1);
+});
+
+test("Institucional volta à compra depois do login",async t=>{
+ const page=await pagina(t,{
+  "/autenticar/login":{access_token:"sessao",refresh_token:"renovar"},
+  "/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal",tutorial_visto:true}
+ });
+ await page.goto(origin+"/");
+ await page.getByText("Sou escola",{exact:true}).first().click();
+ await page.getByText("Continuar",{exact:true}).click();
+ await page.getByPlaceholder("Digite seu telefone ou e-mail").fill("docente@example.org");
+ await page.getByPlaceholder("Digite sua senha").fill("Ficticia!123");
+ await page.getByRole("button",{name:"Entrar",exact:true}).click();
+ await page.getByRole("button",{name:/6 meses/}).waitFor();
+ assert.equal(new URL(page.url()).pathname,"/planos/institucional");
 });

@@ -21,6 +21,7 @@ import {
   setSavedUserProfile,
 } from "@/utils/apiClient";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import {
   DEFAULT_THEME,
   THEME_ATTRIBUTE,
@@ -652,7 +653,55 @@ const CORES_BANNER_PLANO: Record<
   institucional: { rotulo: "Institucional", classe: "bg-surface-warning text-ink" },
 };
 
+type Assinatura = { contrato: number; plano: string; estado: string; valor: number; data_fim: string | null; link: string | null };
+
+function Renovacoes() {
+  const [confirmar, setConfirmar] = useState<number | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [mensagem, informar] = useState("");
+  const assinaturas = useQuery<Assinatura[]>({
+    queryKey: ["minhas-assinaturas"],
+    retry: false,
+    gcTime: 0,
+    queryFn: async ({signal}) => {
+      const r = await apiDbFetch("/pagamentos/assinaturas", {signal});
+      if (!r.ok) throw new Error();
+      return r.json();
+    },
+  });
+  async function cancelar(item: Assinatura, prazo: string) {
+    if (enviando) return;
+    setEnviando(true);
+    try {
+      const r = await apiDbFetch(`/pagamentos/assinaturas/${item.contrato}/cancelar`, {method:"POST"});
+      if (!r.ok) throw new Error();
+      informar("Renovação cancelada. " + prazo);
+      setConfirmar(null);
+      await assinaturas.refetch();
+    } catch {
+      informar("Não foi possível confirmar o cancelamento. Tente novamente.");
+    } finally { setEnviando(false); }
+  }
+  return <>
+    {mensagem && <p role="status" className="py-3">{mensagem}</p>}
+    {assinaturas.isError && <button onClick={()=>void assinaturas.refetch()}>Recarregar assinaturas</button>}
+    {assinaturas.data?.map(item=>{
+      const prazo = item.data_fim ? "Acesso pago até " + item.data_fim.split("-").reverse().join("/") : "Aguardando pagamento";
+      return <div key={item.contrato} className="py-4">
+        <p className="text-lg">{item.plano==="pro"?"Pro":"Institucional"} · Assinatura mensal</p>
+        <p className="text-sm text-secondary">{item.valor.toLocaleString("pt-BR",{style:"currency",currency:"BRL"})} por mês · {prazo}</p>
+        {item.estado==="pending" && item.link?.startsWith("https://") && <a className="underline mr-3" href={item.link}>Continuar pagamento</a>}
+        {confirmar===item.contrato ? <div className="mt-3 flex flex-wrap gap-3">
+          <button disabled={enviando} className="rounded-full bg-surface-danger text-ink px-5 py-2" onClick={()=>void cancelar(item,prazo)}>Confirmar cancelamento</button>
+          <button disabled={enviando} onClick={()=>setConfirmar(null)}>Voltar</button>
+        </div> : <button className="cursor-pointer mt-3 px-5 py-2 rounded-full bg-surface-base text-primary" onClick={()=>setConfirmar(item.contrato)}>Cancelar renovação</button>}
+      </div>;
+    })}
+  </>;
+}
+
 export function PlanosConfig({ destaque }: { destaque: string | null }) {
+  const { selecaoDisponivel } = useData();
   const {
     plano,
     escolas,
@@ -680,6 +729,8 @@ export function PlanosConfig({ destaque }: { destaque: string | null }) {
       </div>
 
       <div className="divide-y-2 divide-sunken border-y-2 border-sunken">
+        <Renovacoes />
+        {selecaoDisponivel && <a href="/selecao" className="block py-3 underline">Escolher registros ativos</a>}
         <LinhaConfig id="cfg-planos" destaque={destaque} label="Conhecer outras assinaturas:">
           <Link
             href="/planos"

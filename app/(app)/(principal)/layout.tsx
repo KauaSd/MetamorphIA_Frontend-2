@@ -1,5 +1,6 @@
 "use client";
 
+import Selecao from "./selecao/page";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import CarregandoDashboard from "@/components/app/layout/CarregandoDashboard";
@@ -152,6 +153,7 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
   const ehChat = pathname?.startsWith("/chat");
   const {
     hydrated,
+    selecaoObrigatoria,
     teacherName,
     tipoUsuario,
     plano,
@@ -249,7 +251,7 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-screen w-full flex-row">
       <Menu />
       <main className={`flex flex-1 min-w-0 flex-col ${ehChat ? "" : "pt-14 md:pt-0"}`}>
-        {children}
+        {selecaoObrigatoria ? <Selecao /> : children}
       </main>
       <Suspense fallback={null}>
         <StatusPlanoContextual

@@ -298,6 +298,16 @@ interface FormTurmaProps {
   escolas?: DropDownOption[];
 }
 
+function materiaDoFormulario(nome: string) {
+  const chave = (texto: string) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+  const aliases: Record<string,string> = {
+    educacaofisica:"Ed. Física", linguainglesa:"L. Inglesa", ingles:"L. Inglesa",
+    linguaportuguesa:"L. Portuguesa", portugues:"L. Portuguesa", arte:"Artes",
+  };
+  const id = chave(nome);
+  return aliases[id] ?? MATERIAS_PROFESSOR.find(m=>chave(m)===id) ?? nome.trim();
+}
+
 export function FormTurma({
   onClose,
   onSalvar,
@@ -315,7 +325,10 @@ export function FormTurma({
   const [letra, setLetra] = useState(letraInicial || inicial.letra);
   const [horario, setHorario] = useState(horarioInicial || inicial.horario);
   const [escolaId, setEscolaId] = useState(escolaIdInicial);
-  const [materiasSelecionadas, setMateriasSelecionadas] = useState<string[]>(componentesIniciais);
+  const [materiasSelecionadas, setMateriasSelecionadas] = useState<string[]>(() =>
+    Array.from(new Set(componentesIniciais.map(materiaDoFormulario).filter(Boolean))),
+  );
+  const materiasVisiveis = Array.from(new Set<string>([...MATERIAS_PROFESSOR, ...componentesIniciais.map(materiaDoFormulario).filter(Boolean)]));
   const [salvando, setSalvando] = useState(false);
 
   const temMateria = materiasSelecionadas.some((materia) => materia.trim());
@@ -464,7 +477,7 @@ export function FormTurma({
               </span>
             </p>
             <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 pl-2 sm:grid-cols-2">
-              {MATERIAS_PROFESSOR.map((materia) => (
+              {materiasVisiveis.map((materia) => (
                 <div key={materia} className="relative inline-flex w-full">
                   <Encaracolado
                     src={EncaracoladoIdentificaSvg.src}

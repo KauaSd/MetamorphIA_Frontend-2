@@ -14,34 +14,11 @@ import { UFS_BRASIL, buscarMunicipiosPorUf } from "@/utils/localidades";
 import {
   apiDbFetch,
   getAuthToken,
-  getSavedUserProfile,
-  setSavedUserProfile,
-  type UserProfile,
 } from "@/utils/apiClient";
+import { confirmarPagamento, retornoPendente } from "../pagamento";
 
 type TamanhoInstituicao = "1-escola" | "2-ou-mais";
-type Periodicidade = "mensal" | "anual";
-
-const PRECO_BASE_MENSAL = 169.0;
-const PRECO_BASE_ANUAL = 490.8;
-const ACRESCIMO_PROF_EXTRA = 29.0;
-
-function formatarMoeda(valor: number): string {
-  return valor.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-}
-
-function calcularDataRenovacao(periodicidade: Periodicidade): string {
-  const data = new Date();
-  if (periodicidade === "mensal") {
-    data.setMonth(data.getMonth() + 1);
-  } else {
-    data.setFullYear(data.getFullYear() + 1);
-  }
-  return new Intl.DateTimeFormat("pt-BR").format(data);
-}
+import PeriodosPlano, { periodos, precoPlano, type Periodicidade } from "@/components/app/PeriodosPlano";
 
 function formatarData(valor: string): string {
   const digitos = valor.replace(/\D/g, "").slice(0, 8);
@@ -96,8 +73,36 @@ export default function InstitucionalPage() {
   const { escolas: escolasData } = useData();
   const [tamanho, setTamanho] = useState<TamanhoInstituicao>("1-escola");
   const [escolaId, setEscolaId] = useState("");
-  const [etapa, setEtapa] = useState<"tamanho" | "checkout" | "fale-conosco">("tamanho");
+  const [etapa, setEtapa] = useState<"tamanho" | "checkout" | "fale-conosco">(() => retornoPendente("institucional") ? "checkout" : "tamanho");
   const [email, setEmail] = useState("");
+
+  const [enviandoContato, setEnviandoContato] = useState(false);
+
+  async function enviarContato() {
+    if (enviandoContato) return;
+    const endereco = email.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(endereco)) {
+      mostrarErro("Informe um e-mail válido.");
+      return;
+    }
+    setEnviandoContato(true);
+    try {
+      const resposta = await apiDbFetch("/escolas/contato-rede", {
+        method: "POST", body: JSON.stringify({ email: endereco }),
+      });
+      if (!resposta.ok) {
+        mostrarErro(resposta.status === 429 ? "Aguarde um minuto antes de tentar novamente." :
+          resposta.status === 422 ? "Confira o endereço de e-mail." : "Não foi possível registrar o contato.");
+        return;
+      }
+      setEmail("");
+      mostrar({tom: "success", titulo: "Pedido registrado", descricao: "Nossa equipe entrará em contato em até 5 dias."});
+    } catch {
+      mostrarErro("Não foi possível confirmar o envio. Confira sua conexão.");
+    } finally {
+      setEnviandoContato(false);
+    }
+  }
 
   // Estados da tela de pagamento institucional
   const [periodicidade, setPeriodicidade] = useState<Periodicidade>("mensal");
@@ -116,7 +121,7 @@ export default function InstitucionalPage() {
   const [cienteRenovacao, setCienteRenovacao] = useState(false);
   const [etapaPagamento, setEtapaPagamento] = useState<
     "idle" | "aguardando" | "concluido"
-  >("idle");
+  >(() => retornoPendente("institucional") ? "aguardando" : "idle");
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const { alerta, mostrar, limpar } = useAlerta();
 
@@ -125,14 +130,11 @@ export default function InstitucionalPage() {
   }
 
   const qtdProfNum = Math.max(1, Number.parseInt(qtdProfessores || "5", 10) || 5);
-  const profExtras = Math.max(0, qtdProfNum - 5);
-  const valorMensalTotal = PRECO_BASE_MENSAL + profExtras * ACRESCIMO_PROF_EXTRA;
-  const valorAnualTotal = PRECO_BASE_ANUAL + profExtras * ACRESCIMO_PROF_EXTRA * 12;
-  const valorAtual = periodicidade === "mensal" ? valorMensalTotal : valorAnualTotal;
-  const valorAtualFormatado = formatarMoeda(valorAtual);
-  const unidadeAtual = periodicidade === "mensal" ? "mês" : "ano";
-  const dataRenovacao = calcularDataRenovacao(periodicidade);
 
+
+  const recorrente = periodicidade === "assinatura";
+  const periodo = periodos[periodicidade];
+  const valorAtualFormatado = precoPlano(periodicidade, true, qtdProfNum);
   const opcoesEscolas: DropDownOption[] = useMemo(
     () => (escolasData ?? []).map((e) => ({ value: e.id, label: e.nome })),
     [escolasData]
@@ -173,19 +175,7 @@ export default function InstitucionalPage() {
       .finally(() => setCarregandoMunicipios(false));
   };
 
-  async function verificarPlanoAtivo(): Promise<boolean> {
-    if (!getAuthToken()) return false;
-    try {
-      const resp = await apiDbFetch("/autenticar/perfil");
-      if (!resp.ok) return false;
-      const perfil = (await resp.json()) as UserProfile;
-      const salvo = getSavedUserProfile();
-      setSavedUserProfile({ ...(salvo ?? {}), ...perfil });
-      return (perfil.plano ?? "").toLowerCase().includes("institucional");
-    } catch {
-      return false;
-    }
-  }
+
 
   async function iniciarAssinatura() {
     if (!getAuthToken()) {
@@ -202,15 +192,18 @@ export default function InstitucionalPage() {
       return;
     }
 
+    sessionStorage.removeItem("metamorphia:pgto:institucional");
     setEtapaPagamento("aguardando");
     setCheckoutUrl(null);
     try {
       const tipoCont = docDigitos.length === 14 ? "cnpj" : "cpf";
       const escolaNum = Number.parseInt(escolaId, 10);
-      const resp = await apiDbFetch("/pagamentos/checkout", {
+      const resp = await apiDbFetch(recorrente ? "/pagamentos/assinaturas" : "/pagamentos/checkout", {
         method: "POST",
         body: JSON.stringify({
           nome_plano: "institucional",
+          meses: periodo.meses,
+          professores: Math.max(5, qtdProfNum),
           tipo_cont: tipoCont,
           documento_cont: docDigitos,
           ...(Number.isFinite(escolaNum) && escolaNum > 0 ? { id_escola: escolaNum } : {}),
@@ -232,6 +225,7 @@ export default function InstitucionalPage() {
         return;
       }
       const dados = (await resp.json()) as {
+        id_pgto: number;
         checkout_url?: string;
         init_point?: string;
         sandbox_init_point?: string;
@@ -242,11 +236,12 @@ export default function InstitucionalPage() {
         dados.init_point ??
         dados.sandbox_init_point ??
         dados.url;
-      if (!urlDestino || !urlDestino.startsWith("http")) {
+      if (!Number.isSafeInteger(dados.id_pgto) || dados.id_pgto <= 0 || !urlDestino || !urlDestino.startsWith("http")) {
         setEtapaPagamento("idle");
         mostrarErro("Link de pagamento do Mercado Pago não recebido.");
         return;
       }
+      sessionStorage.setItem("metamorphia:pgto:institucional", String(dados.id_pgto));
       setCheckoutUrl(urlDestino);
       window.location.assign(urlDestino);
     } catch {
@@ -259,7 +254,7 @@ export default function InstitucionalPage() {
     if (etapaPagamento === "aguardando") {
       let ativo = true;
       const checar = async () => {
-        const virouInst = await verificarPlanoAtivo();
+        const virouInst = await confirmarPagamento("institucional");
         if (ativo && virouInst) {
           setEtapaPagamento("concluido");
         }
@@ -306,35 +301,9 @@ export default function InstitucionalPage() {
                   </p>
                 </div>
 
-                <div className="flex gap-3 lg:gap-7 xl:gap-10 2xl:gap-12">
-                  {(
-                    [
-                      { id: "mensal", titulo: "Mensal", preco: `${formatarMoeda(PRECO_BASE_MENSAL)}/mês` },
-                      { id: "anual", titulo: "Anual", preco: `${formatarMoeda(PRECO_BASE_ANUAL)}/ano` },
-                    ] as const
-                  ).map((opcao) => {
-                    const selecionado = periodicidade === opcao.id;
-                    return (
-                      <button
-                        key={opcao.id}
-                        type="button"
-                        onClick={() => setPeriodicidade(opcao.id)}
-                        className={`flex h-[68px] min-w-0 flex-1 cursor-pointer flex-col items-start justify-center rounded-[22px] border-3 bg-transparent px-3.5 text-left transition-colors lg:h-[62px] lg:w-[135px] lg:flex-none lg:rounded-[20px] xl:h-[73px] xl:w-[153px] xl:rounded-[24px] xl:px-4 2xl:h-[91px] 2xl:w-[191px] 2xl:rounded-[30px] 2xl:px-5 ${
-                          selecionado ? "border-surface-warning" : "border-sunken"
-                        }`}
-                      >
-                        <span className="text-[20px] leading-tight text-primary lg:text-[19px] xl:text-[22px] 2xl:text-[28px]">
-                          {opcao.titulo}
-                        </span>
-                        <span className="text-xs text-secondary lg:text-[11px] xl:text-xs 2xl:text-sm">
-                          {opcao.preco}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <PeriodosPlano valor={periodicidade} alterar={id => { setPeriodicidade(id); setCienteRenovacao(false); }} institucional quantidade={qtdProfNum} />
 
-                <form className="flex w-full flex-col gap-3 lg:gap-3 xl:gap-4 2xl:gap-5">
+              <form className="flex w-full flex-col gap-3 lg:gap-3 xl:gap-4 2xl:gap-5">
                   <Input
                     type="text"
                     placeholder="Digite seu nome completo"
@@ -505,10 +474,10 @@ export default function InstitucionalPage() {
             </div>
           </div>
 
-          <div className="flex w-full max-w-[520px] flex-col gap-3 rounded-[32px] bg-surface-base px-5 py-6 sm:px-8 lg:h-[330px] lg:max-w-[509px] lg:flex-[749] lg:rounded-[34px] lg:px-8 lg:py-7 xl:h-[378px] xl:max-w-[599px] xl:gap-2.5 xl:rounded-[40px] xl:px-[44px] xl:py-10 2xl:h-[472px] 2xl:max-w-[749px] 2xl:gap-3 2xl:rounded-[50px] 2xl:px-[55px] 2xl:py-13">
+          <div className="flex w-full max-w-[520px] flex-col gap-3 rounded-[32px] bg-surface-base px-5 py-6 sm:px-8 lg:max-w-[509px] lg:flex-[749] lg:rounded-[34px] lg:px-8 lg:py-7 xl:max-w-[599px] xl:gap-2.5 xl:rounded-[40px] xl:px-[44px] xl:py-10 2xl:max-w-[749px] 2xl:gap-3 2xl:rounded-[50px] 2xl:px-[55px] 2xl:py-13">
             <div className="flex flex-col gap-2 text-xs text-primary lg:gap-1.5 xl:gap-2.5 2xl:gap-3 2xl:text-sm">
               <div className="flex items-end justify-between">
-                <span>Institucional {periodicidade}</span>
+                <span>Institucional · {periodo.titulo}</span>
                 <span>{valorAtualFormatado}</span>
               </div>
               <div className="flex items-end justify-between font-bold">
@@ -519,18 +488,18 @@ export default function InstitucionalPage() {
 
             <div className="mt-3 flex min-h-[64px] w-full max-w-[639px] items-center rounded-[20px] bg-sunken px-4 py-3 text-xs text-secondary lg:mt-2.5 lg:h-[60px] lg:min-h-0 lg:py-0 xl:mt-4 xl:h-[70px] xl:px-5 2xl:mt-5 2xl:h-[88px] 2xl:px-6 2xl:text-sm">
               <p>
-                Sua assinatura será renovada automaticamente em {dataRenovacao}. O
-                valor cobrado será {valorAtualFormatado}/{unidadeAtual}.
+                {recorrente ? `Sua assinatura será renovada mensalmente por ${valorAtualFormatado} até o cancelamento.` :
+                  `Pagamento único por ${periodo.titulo}. O acesso começa após a aprovação do pagamento e não há renovação automática.`}
               </p>
             </div>
 
             <div className="mt-3 flex flex-col gap-2 lg:mt-2.5 lg:gap-1.5 xl:mt-4 xl:gap-2.5 2xl:mt-5 2xl:gap-3">
               <CheckBox checked={aceitaTermos} onChange={setAceitaTermos} />
-              <CheckBox checked={cienteRenovacao} onChange={setCienteRenovacao}>
+              {recorrente && <CheckBox checked={cienteRenovacao} onChange={setCienteRenovacao}>
                 Estou ciente de que meu plano Institucional renova automaticamente a cada{" "}
-                {unidadeAtual} e que posso cancelar quando quiser, em
+                mês e que posso cancelar quando quiser, em
                 Configurações &gt; Planos.
-              </CheckBox>
+              </CheckBox>}
             </div>
 
             <div className="mt-4 lg:mt-3 xl:mt-6 2xl:mt-8">
@@ -539,14 +508,14 @@ export default function InstitucionalPage() {
                 variant="warning"
                 disabled={
                   !aceitaTermos ||
-                  !cienteRenovacao ||
+                  (recorrente && !cienteRenovacao) ||
                   (!souAdminEscola && !souProfessorEscola) ||
                   etapaPagamento !== "idle"
                 }
                 onClick={() => void iniciarAssinatura()}
                 className="py-1.5 font-(family-name:--font-poppins) text-sm text-ink lg:py-1 xl:py-1.5 2xl:py-2 2xl:text-base"
               >
-                Assinar
+                {recorrente ? "Assinar" : "Pagar com Mercado Pago"}
               </Button>
             </div>
           </div>
@@ -625,6 +594,7 @@ export default function InstitucionalPage() {
 
   return (
     <div className="flex h-auto w-full items-center justify-center bg-surface-muted px-4 py-8 lg:h-full lg:px-10 lg:py-0">
+      {alerta ? <Toast alerta={alerta} limpar={limpar} /> : null}
       <div className="flex w-full max-w-[560px] flex-col rounded-[32px] bg-surface-base p-5 sm:p-7 lg:max-w-[480px] lg:rounded-[34px] lg:p-6 xl:max-w-[520px] xl:rounded-[40px] xl:p-8 2xl:max-w-[560px] 2xl:rounded-[50px] 2xl:p-10">
         <div className="flex items-center gap-2">
           <button
@@ -755,10 +725,12 @@ export default function InstitucionalPage() {
 
               <Button
                 type="button"
+                onClick={enviarContato}
+                disabled={enviandoContato}
                 variant="warning"
                 className="mt-1 py-2 font-(family-name:--font-poppins) text-xs lg:py-1.5 xl:py-2 2xl:py-2.5 2xl:text-sm"
               >
-                Enviar
+                {enviandoContato ? "Enviando..." : "Enviar"}
               </Button>
             </div>
           </>

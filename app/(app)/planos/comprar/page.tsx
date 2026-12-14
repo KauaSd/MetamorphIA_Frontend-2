@@ -14,48 +14,10 @@ import { BENEFICIOS_PRO } from "@/components/public/Planos";
 import {
   apiDbFetch,
   getAuthToken,
-  getSavedUserProfile,
-  setSavedUserProfile,
-  type UserProfile,
 } from "@/utils/apiClient";
+import { confirmarPagamento, retornoPendente } from "../pagamento";
 
-type Periodicidade = "mensal" | "anual";
-
-const OPCOES_PERIODICIDADE: Record<
-  Periodicidade,
-  {
-    titulo: string;
-    resumo: string;
-    valor: string;
-    preco: string;
-    unidade: string;
-  }
-> = {
-  mensal: {
-    titulo: "Mensal",
-    resumo: "Pro mensal",
-    valor: "R$ 40,90",
-    preco: "R$40,90/mês",
-    unidade: "mês",
-  },
-  anual: {
-    titulo: "Anual",
-    resumo: "Pro anual",
-    valor: "R$ 490,80",
-    preco: "R$490,80/ano",
-    unidade: "ano",
-  },
-};
-
-function calcularDataRenovacao(periodicidade: Periodicidade): string {
-  const data = new Date();
-  if (periodicidade === "mensal") {
-    data.setMonth(data.getMonth() + 1);
-  } else {
-    data.setFullYear(data.getFullYear() + 1);
-  }
-  return new Intl.DateTimeFormat("pt-BR").format(data);
-}
+import PeriodosPlano, { periodos, precoPlano, type Periodicidade } from "@/components/app/PeriodosPlano";
 
 function formatarData(valor: string): string {
   const digitos = valor.replace(/\D/g, "").slice(0, 8);
@@ -74,6 +36,9 @@ export default function ComprarPlanoPage() {
   const router = useRouter();
   const datePickerRef = useRef<HTMLInputElement>(null);
   const [periodicidade, setPeriodicidade] = useState<Periodicidade>("mensal");
+  const recorrente = periodicidade === "assinatura";
+  const periodo = periodos[periodicidade];
+  const valorAtualFormatado = precoPlano(periodicidade, false);
   const [nomeCompleto, setNomeCompleto] = useState("");
   const [cpfCnpj, setCpfCnpj] = useState("");
   const [dataNascimento, setDataNascimento] = useState("");
@@ -85,16 +50,7 @@ export default function ComprarPlanoPage() {
   const [cienteRenovacao, setCienteRenovacao] = useState(false);
   const [etapaPagamento, setEtapaPagamento] = useState<
     "idle" | "aguardando" | "concluido"
-  >(() => {
-    if (typeof window === "undefined") return "idle";
-    const params = new URLSearchParams(window.location.search);
-    const statusRetorno = (
-      params.get("status") ??
-      params.get("collection_status") ??
-      ""
-    ).toLowerCase();
-    return statusRetorno === "approved" ? "aguardando" : "idle";
-  });
+  >(() => retornoPendente("pro") ? "aguardando" : "idle");
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const { alerta, mostrar, limpar } = useAlerta();
 
@@ -102,19 +58,7 @@ export default function ComprarPlanoPage() {
     mostrar({ tom: "danger", titulo: "Não foi possível continuar", descricao });
   }
 
-  async function verificarPlanoAtivo(): Promise<boolean> {
-    if (!getAuthToken()) return false;
-    try {
-      const resp = await apiDbFetch("/autenticar/perfil");
-      if (!resp.ok) return false;
-      const perfil = (await resp.json()) as UserProfile;
-      const salvo = getSavedUserProfile();
-      setSavedUserProfile({ ...(salvo ?? {}), ...perfil });
-      return (perfil.plano ?? "").trim().toLowerCase() === "pro";
-    } catch {
-      return false;
-    }
-  }
+
 
   async function iniciarAssinatura() {
     if (!getAuthToken()) {
@@ -128,14 +72,16 @@ export default function ComprarPlanoPage() {
       return;
     }
 
+    sessionStorage.removeItem("metamorphia:pgto:pro");
     setEtapaPagamento("aguardando");
     setCheckoutUrl(null);
     try {
       const tipoCont = docDigitos.length === 14 ? "cnpj" : "cpf";
-      const resp = await apiDbFetch("/pagamentos/checkout", {
+      const resp = await apiDbFetch(recorrente ? "/pagamentos/assinaturas" : "/pagamentos/checkout", {
         method: "POST",
         body: JSON.stringify({
           nome_plano: "pro",
+          meses: periodo.meses,
           tipo_cont: tipoCont,
           documento_cont: docDigitos,
         }),
@@ -155,6 +101,7 @@ export default function ComprarPlanoPage() {
       }
 
       const dados = (await resp.json()) as {
+        id_pgto: number;
         checkout_url?: string;
         init_point?: string;
         sandbox_init_point?: string;
@@ -165,12 +112,13 @@ export default function ComprarPlanoPage() {
         dados.init_point ??
         dados.sandbox_init_point ??
         dados.url;
-      if (!urlDestino || !urlDestino.startsWith("http")) {
+      if (!Number.isSafeInteger(dados.id_pgto) || dados.id_pgto <= 0 || !urlDestino || !urlDestino.startsWith("http")) {
         setEtapaPagamento("idle");
         mostrarErro("Link de pagamento do Mercado Pago não recebido.");
         return;
       }
 
+      sessionStorage.setItem("metamorphia:pgto:pro", String(dados.id_pgto));
       setCheckoutUrl(urlDestino);
       window.location.assign(urlDestino);
     } catch {
@@ -183,7 +131,7 @@ export default function ComprarPlanoPage() {
     if (etapaPagamento === "aguardando") {
       let ativo = true;
       const checar = async () => {
-        const virouPro = await verificarPlanoAtivo();
+        const virouPro = await confirmarPagamento("pro");
         if (ativo && virouPro) {
           setEtapaPagamento("concluido");
         }
@@ -206,8 +154,7 @@ export default function ComprarPlanoPage() {
     }
   }, [etapaPagamento, router]);
 
-  const planoSelecionado = OPCOES_PERIODICIDADE[periodicidade];
-  const dataRenovacao = calcularDataRenovacao(periodicidade);
+
 
   const handleVoltar = () => {
     if (window.history.length > 1) {
@@ -256,29 +203,7 @@ export default function ComprarPlanoPage() {
                 </p>
               </div>
 
-              <div className="flex gap-3 lg:gap-7 xl:gap-10 2xl:gap-12">
-                {(["mensal", "anual"] as const).map((id) => {
-                  const opcao = OPCOES_PERIODICIDADE[id];
-                  const selecionado = periodicidade === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setPeriodicidade(id)}
-                      className={`flex h-[68px] min-w-0 flex-1 cursor-pointer flex-col items-start justify-center rounded-[22px] border-3 bg-transparent px-3.5 text-left transition-colors lg:h-[62px] lg:w-[135px] lg:flex-none lg:rounded-[20px] xl:h-[73px] xl:w-[153px] xl:rounded-[24px] xl:px-4 2xl:h-[91px] 2xl:w-[191px] 2xl:rounded-[30px] 2xl:px-5 ${
-                        selecionado ? "border-surface-accent" : "border-sunken"
-                      }`}
-                    >
-                      <span className="text-[20px] leading-tight text-primary lg:text-[19px] xl:text-[22px] 2xl:text-[28px]">
-                        {opcao.titulo}
-                      </span>
-                      <span className="text-xs text-secondary lg:text-[11px] xl:text-xs 2xl:text-sm">
-                        {opcao.preco}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <PeriodosPlano valor={periodicidade} alterar={id => { setPeriodicidade(id); setCienteRenovacao(false); }} />
 
               <form className="flex w-full flex-col gap-3.5 lg:gap-4 xl:gap-6 2xl:gap-8">
                 <Input
@@ -384,44 +309,44 @@ export default function ComprarPlanoPage() {
           </div>
         </div>
 
-        <div className="flex w-full max-w-[520px] flex-col gap-3 rounded-[32px] bg-surface-base px-5 py-6 sm:px-8 lg:h-[330px] lg:max-w-[509px] lg:flex-[749] lg:rounded-[34px] lg:px-8 lg:py-7 xl:h-[378px] xl:max-w-[599px] xl:gap-2.5 xl:rounded-[40px] xl:px-[44px] xl:py-10 2xl:h-[472px] 2xl:max-w-[749px] 2xl:gap-3 2xl:rounded-[50px] 2xl:px-[55px] 2xl:py-13">
+        <div className="flex w-full max-w-[520px] flex-col gap-3 rounded-[32px] bg-surface-base px-5 py-6 sm:px-8 lg:max-w-[509px] lg:flex-[749] lg:rounded-[34px] lg:px-8 lg:py-7 xl:max-w-[599px] xl:gap-2.5 xl:rounded-[40px] xl:px-[44px] xl:py-10 2xl:max-w-[749px] 2xl:gap-3 2xl:rounded-[50px] 2xl:px-[55px] 2xl:py-13">
           <div className="flex flex-col gap-2 text-xs text-primary lg:gap-1.5 xl:gap-2.5 2xl:gap-3 2xl:text-sm">
             <div className="flex items-end justify-between">
-              <span>{planoSelecionado.resumo}</span>
-              <span>{planoSelecionado.valor}</span>
+              <span>Pro · {periodo.titulo}</span>
+              <span>{valorAtualFormatado}</span>
             </div>
             <div className="flex items-end justify-between font-bold">
               <span>Total a pagar hoje</span>
-              <span>{planoSelecionado.valor}</span>
+              <span>{valorAtualFormatado}</span>
             </div>
           </div>
 
           <div className="mt-3 flex min-h-[64px] w-full max-w-[639px] items-center rounded-[20px] bg-sunken px-4 py-3 text-xs text-secondary lg:mt-2.5 lg:h-[60px] lg:min-h-0 lg:py-0 xl:mt-4 xl:h-[70px] xl:px-5 2xl:mt-5 2xl:h-[88px] 2xl:px-6 2xl:text-sm">
             <p>
-              Sua assinatura será renovada automaticamente em {dataRenovacao}. O
-              valor cobrado será {planoSelecionado.preco}.
-            </p>
+              {recorrente ? `Sua assinatura será renovada mensalmente por ${valorAtualFormatado} até o cancelamento.` :
+                  `Pagamento único por ${periodo.titulo}. O acesso começa após a aprovação do pagamento e não há renovação automática.`}
+              </p>
           </div>
 
           <div className="mt-3 flex flex-col gap-2 lg:mt-2.5 lg:gap-1.5 xl:mt-4 xl:gap-2.5 2xl:mt-5 2xl:gap-3">
             <CheckBox checked={aceitaTermos} onChange={setAceitaTermos} />
-            <CheckBox checked={cienteRenovacao} onChange={setCienteRenovacao}>
+            {recorrente && <CheckBox checked={cienteRenovacao} onChange={setCienteRenovacao}>
               Estou ciente de que meu plano Pro renova automaticamente a cada{" "}
-              {planoSelecionado.unidade} e que posso cancelar quando quiser, em
+              mês e que posso cancelar quando quiser, em
               Configurações &gt; Planos.
-            </CheckBox>
+            </CheckBox>}
           </div>
 
           <div className="mt-4 lg:mt-3 xl:mt-6 2xl:mt-8">
             <Button
               type="button"
               disabled={
-                !aceitaTermos || !cienteRenovacao || etapaPagamento !== "idle"
+                !aceitaTermos || (recorrente && !cienteRenovacao) || etapaPagamento !== "idle"
               }
               onClick={() => void iniciarAssinatura()}
               className="py-1.5 font-(family-name:--font-poppins) text-sm text-ink lg:py-1 xl:py-1.5 2xl:py-2 2xl:text-base"
             >
-              Assinar
+              {recorrente ? "Assinar" : "Pagar com Mercado Pago"}
             </Button>
           </div>
         </div>

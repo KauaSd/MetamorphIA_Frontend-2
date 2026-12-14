@@ -7,7 +7,7 @@ import Button from "@/components/common/Button";
 import { OverlayCarregando } from "@/components/common/Carregando";
 import Input from "@/components/common/Input";
 import Toast, { useAlerta } from "@/components/common/Toast";
-import { parseNumeroId } from "@/utils/apiClient";
+import { apiDbFetch, parseNumeroId } from "@/utils/apiClient";
 import {
   aceitarConviteEscola,
   buscarDetalheConvite,
@@ -15,6 +15,7 @@ import {
 } from "@/utils/data/apiRepository";
 
 interface FormVincularInstituicaoProps {
+  solicitar?: boolean;
   conviteId?: string;
   nomeInstituicao?: string;
   codigoInicial?: string;
@@ -23,6 +24,7 @@ interface FormVincularInstituicaoProps {
 }
 
 export default function FormVincularInstituicao({
+  solicitar = false,
   conviteId,
   nomeInstituicao,
   codigoInicial = "",
@@ -86,10 +88,17 @@ export default function FormVincularInstituicao({
 
     setEnviando(true);
     try {
-      await aceitarConviteEscola({
-        codigo_convite: codigoLimpo,
-        id_convite: conviteNumId,
-      });
+      if (solicitar) {
+        const resposta = await apiDbFetch("/escolas/solicitacoes", {
+          method: "POST", body: JSON.stringify({codigo_convite: codigoLimpo}),
+        });
+        if (!resposta.ok) {
+          const detalhe = await resposta.json().catch(() => null);
+          throw new Error(typeof detalhe?.detail === "string" ? detalhe.detail : "Confira o código e tente novamente.");
+        }
+      } else {
+        await aceitarConviteEscola({codigo_convite: codigoLimpo, id_convite: conviteNumId});
+      }
       await onSucesso?.();
       onClose();
     } catch (err) {
@@ -118,7 +127,7 @@ export default function FormVincularInstituicao({
 
           <div className="flex items-center justify-between">
             <h2 className="font-(family-name:--font-text-me-one) text-3xl text-primary sm:text-4xl">
-              Vincular à instituição
+              {solicitar ? "Entrar com código" : "Vincular à instituição"}
             </h2>
             <button
               type="button"
@@ -132,8 +141,8 @@ export default function FormVincularInstituicao({
           </div>
 
           <p className="text-sm leading-relaxed text-secondary">
-            A instituição {nomeExibicao} convida você a participar do plano Institucional. Para
-            entrar, insira o código fornecido por ela.
+            {solicitar ? "Digite o código fornecido pela escola. Você terá acesso depois que o administrador aprovar sua solicitação." :
+              <>A instituição {nomeExibicao} convida você a participar do plano Institucional. Para entrar, insira o código fornecido por ela.</>}
           </p>
 
           <Input
@@ -144,7 +153,7 @@ export default function FormVincularInstituicao({
             disabled={enviando || naoFazParte}
           />
 
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-primary select-none">
+          {!solicitar && <label className="flex cursor-pointer items-center gap-2.5 text-sm text-primary select-none">
             <input
               type="checkbox"
               checked={naoFazParte}
@@ -153,7 +162,7 @@ export default function FormVincularInstituicao({
               className="h-4 w-4 cursor-pointer rounded border border-secondary accent-surface-accent"
             />
             <span>Eu não faço parte dessa instituição.</span>
-          </label>
+          </label>}
 
           <div className="mt-auto flex justify-center gap-4 sm:mt-2">
             <Button
@@ -165,7 +174,7 @@ export default function FormVincularInstituicao({
               Cancelar
             </Button>
             <Button type="submit" disabled={enviando} className="sm:w-auto sm:px-8">
-              Entrar
+              {solicitar ? "Solicitar acesso" : "Entrar"}
             </Button>
           </div>
         </div>

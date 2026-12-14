@@ -48,6 +48,8 @@ export interface UserEscolaMe {
 }
 
 export interface UserProfile {
+  selecao_obrigatoria?: boolean;
+  selecao_disponivel?: boolean;
   id_usuario: number;
   nome_usuario: string;
   email_usuario?: string | null;

@@ -4,6 +4,7 @@ import DropDown from "@/components/common/DropDown";
 import AdicionarEscolaIcon from "@/public/adicionarEscola.svg";
 
 interface HeaderPagEscolasProps {
+  onSolicitar?: () => void;
   onCriarEscola: () => void;
   ordenacao?: string;
   onMudarOrdenacao?: (val: string) => void;
@@ -16,6 +17,7 @@ const OPCOES_DROPDOWN = [
 ];
 
 export default function HeaderPagEscolas({
+  onSolicitar,
   onCriarEscola,
   ordenacao = "az",
   onMudarOrdenacao,
@@ -23,12 +25,12 @@ export default function HeaderPagEscolas({
 }: HeaderPagEscolasProps) {
   return (
     <div className="flex flex-col gap-[15px] w-full">
-      <div className="flex flex-row items-center justify-between w-full gap-3">
+      <div className="flex flex-row flex-wrap items-center justify-between w-full gap-3">
         <p className="text-2xl sm:text-3xl font-(family-name:--font-text-me-one)">
           Escolas
         </p>
 
-        <div className="flex flex-row gap-2 sm:gap-[13px] items-center shrink-0">
+        <div className="flex flex-row gap-2 sm:gap-[13px] items-center flex-wrap">
           <span className="hidden sm:inline text-sm text-secondary whitespace-nowrap">
             Ordenar por
           </span>
@@ -39,6 +41,11 @@ export default function HeaderPagEscolas({
             small
           />
 
+          {onSolicitar && (
+            <button type="button" className="cursor-pointer rounded-full bg-surface-info text-ink px-4 py-2 text-sm" onClick={onSolicitar}>
+              Entrar com código
+            </button>
+          )}
           {podeCriar ? (
             <button
               type="button"

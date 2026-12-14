@@ -109,7 +109,7 @@ export default function RootLayout({
 
             <p className="text-secondary text-sm text-justify break-words">
               Fale conosco :{" "}
-              <span className="underline">metamorphIA@gmail.com</span>
+              <span className="underline">metamorphialtda@gmail.com</span>
             </p>
           </div>
         </div>

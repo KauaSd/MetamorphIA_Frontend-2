@@ -85,6 +85,7 @@ export default function DashboardEscolaAdm({
     enabled: Boolean(escolaId),
   });
 
+  const pedidos = (convitesQuery.data ?? []).filter(c => c.status === "solicitado").length;
   const professores = useMemo<ProfessorEscolaSlot[]>(() => {
     const listaApi =
       resumoQuery.data?.professores && resumoQuery.data.professores.length > 0
@@ -272,6 +273,12 @@ export default function DashboardEscolaAdm({
 
         {/* Botões de ação */}
         <div className="flex flex-wrap items-center gap-3 pt-2">
+          {!ehAdminRede && escola?.papel === "adm" && escola.plano === "institucional" && (
+            <Link href={`/solicitacoes?escola=${encodeURIComponent(escolaId)}`}
+              className="rounded-full bg-surface-info px-4 py-1 text-ink">
+              Solicitações ({pedidos})
+            </Link>
+          )}
           {(
             [
               { id: "aluno", label: "Adicionar Alunos", iconSrc: AdcAlunosIcon.src },

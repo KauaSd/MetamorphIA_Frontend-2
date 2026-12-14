@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
+import FormVincularInstituicao from "@/components/app/forms/FormVincularInstituicao";
 import HeaderPagEscolas from "@/components/app/escolas/HeaderPagEscolas";
 import BarraPesquisa from "@/components/common/Input";
 import Blurfundo from "@/components/common/Blurfundo";
@@ -21,11 +22,13 @@ export default function ConteudoEscolas() {
     turmas,
     ehAdmin,
     ehAdminRede,
+    tipoUsuario,
     escolaAdmId,
     podeCriarEscolas,
     recarregar,
     hydrated,
   } = useData();
+  const [solicitando, solicitar] = useState(false);
   const [mostrarForm, setMostrarForm] = useState(false);
   const [mostrarBoasVindasPro, setMostrarBoasVindasPro] = useState(
     () => typeof window !== "undefined" && sessionStorage.getItem("metamorphia:boasVindasPro") === "1",
@@ -121,7 +124,17 @@ export default function ConteudoEscolas() {
   return (
     <div className="flex flex-col w-full min-h-screen items-center">
       <div className="flex flex-col w-full gap-4 sm:gap-5 mt-8 sm:mt-12 lg:mt-20">
+        {solicitando && (
+          <FormVincularInstituicao
+            solicitar
+            onClose={() => solicitar(false)}
+            onSucesso={async () => {
+              mostrar({tom:"success", titulo:"Solicitação enviada", descricao:"Aguarde a aprovação do administrador da escola."});
+            }}
+          />
+        )}
         <HeaderPagEscolas
+          onSolicitar={ehAdminRede || tipoUsuario === "prof_institucional" ? undefined : () => solicitar(true)}
           onCriarEscola={() => setMostrarForm(true)}
           ordenacao={ordenacao}
           onMudarOrdenacao={setOrdenacao}

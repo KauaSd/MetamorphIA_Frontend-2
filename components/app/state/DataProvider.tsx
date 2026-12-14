@@ -18,6 +18,8 @@ import { repository } from "@/utils/data/dataRepository";
 import type { AppData } from "@/utils/data/types";
 
 export interface DataContextValue extends AppData {
+  selecaoObrigatoria: boolean;
+  selecaoDisponivel: boolean;
   hydrated: boolean;
   carregandoDadosBase: boolean;
   carregandoConversas: boolean;
@@ -201,6 +203,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const valor = useMemo<DataContextValue>(
     () => ({
+      selecaoObrigatoria: Boolean(perfil?.selecao_obrigatoria),
+      selecaoDisponivel: Boolean(perfil?.selecao_disponivel),
       teacherName,
       nomeReal,
       diasParaTrocarNomeReal,
@@ -231,6 +235,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       recarregar,
     }),
     [
+      perfil?.selecao_obrigatoria, perfil?.selecao_disponivel,
       teacherName,
       nomeReal,
       diasParaTrocarNomeReal,

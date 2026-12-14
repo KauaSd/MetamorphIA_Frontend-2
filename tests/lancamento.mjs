@@ -162,3 +162,167 @@ test("política explica os registros bimestrais e o processamento externo de IA"
   assert.match(texto, /Groq/);
   assert.match(texto, /armazenamento local/i);
 });
+
+test("docente solicita acesso pelo código e recebe confirmação de espera", async t => {
+  const page = await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal",identificacao_feita:true,tutorial_visto:true}});
+  await page.addInitScript(()=>localStorage.setItem("metamorphia:auth:token","local"));
+  await page.route("**/escolas/solicitacoes",route=>{
+    assert.equal(route.request().postDataJSON().codigo_convite,"ESC-482961");
+    return route.fulfill({status:202,json:{status:"solicitado"},headers:{"access-control-allow-origin":origin}});
+  });
+  await page.goto(origin+"/escolas");
+  await page.getByRole("button",{name:"Entrar com código"}).click();
+  await page.getByPlaceholder("Digite o código").fill("ESC-482961");
+  await page.getByRole("button",{name:"Solicitar acesso"}).click();
+  await page.getByText("Solicitação enviada",{exact:true}).waitFor();
+});
+
+test("rede solicita contato no Institucional+ e recebe confirmação", async t=>{
+  const page=await pagina(t);
+  await page.route("**/escolas/contato-rede", route=>{
+    assert.equal(route.request().postDataJSON().email,"rede@example.org");
+    return route.fulfill({status:201,json:{email_enviado:false},headers:{"access-control-allow-origin":origin}});
+  });
+  await page.goto(origin+"/planos/institucional");
+  await page.getByText("2 ou mais",{exact:true}).click();
+  await page.getByRole("button",{name:"Continuar"}).click();
+  await page.getByPlaceholder("Digite seu e-mail").fill("rede@example.org");
+  await page.getByRole("button",{name:"Enviar"}).click();
+  await page.getByText("Pedido registrado",{exact:true}).waitFor();
+});
+
+test("admin navega em 30 solicitações, pesquisa e aprova sem sair da página", async t=>{
+ const pendentes = Array.from({length:30},(_,i)=>({id:i+1,nome:"Docente "+(i+1),email:"d"+(i+1)+"@example.org"}));
+ const page=await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"adm_escola",tutorial_visto:true,modo_ativo:"administrador",permissoes:{pode_acessar_painel_adm:true}},"/escolas":[{id_escola:1,nome_escola:"Escola Horizonte",plano:"institucional",institucional:true,papel:"adm",codigo_convite:"ESC-482961"}],
+ "/escolas/1/convites":pendentes.map(p=>({id_convite:p.id,status:"solicitado",email_convidado:p.email}))});
+ await page.route("**/escolas/1/solicitacoes**",route=>{
+    const req=route.request(), url=new URL(req.url()), headers={"access-control-allow-origin":origin};
+    if(req.method()==="POST"){
+      assert.equal(req.postDataJSON().aprovar,true);
+      assert.ok(url.pathname.endsWith("/30"));
+      pendentes.pop();
+      return route.fulfill({headers,json:{status:"aceito"}});
+    }
+    const filtrados=pendentes.filter(x=>x.email.includes(url.searchParams.get("busca")||""));
+    const inicio=(Number(url.searchParams.get("pagina")||1)-1)*8;
+    return route.fulfill({headers,json:{itens:filtrados.slice(inicio,inicio+8),total:pendentes.length,filtrados:filtrados.length}});
+ });
+ await page.addInitScript(()=>localStorage.setItem("metamorphia:auth:token","local"));
+ await page.goto(origin+"/dashboardEscola?id=1");
+ await page.getByRole("link",{name:/Solicitações.*30/}).click();
+ await page.getByText("Docente 1",{exact:true}).waitFor();
+ assert.equal(await page.getByRole("button",{name:"Aprovar"}).count(),8);
+ await page.getByRole("button",{name:"Página 4",exact:true}).click();
+ await page.getByText("Docente 30",{exact:true}).waitFor();
+ await page.getByPlaceholder("Buscar por nome ou e-mail").fill("d30@");
+ await page.getByText("1 a 1 de 1 solicitação",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Aprovar"}).click();
+ await page.getByText("29 pendentes").waitFor();
+});
+
+test("pagamento único distingue semestre, ano e renovação automática",async t=>{
+ const page=await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal"}});
+ await page.addInitScript(()=>localStorage.setItem("metamorphia:auth:token","local"));
+ for (const [rota,total] of [["comprar","242,46"],["institucional","1.079,46"]]) {
+   await page.goto(origin+"/planos/"+rota);
+   if(rota==="institucional")await page.getByText("Continuar",{exact:true}).click();
+   await page.getByRole("button",{name:/6 meses/}).click();
+   await page.getByText(/não há renovação automática/i).waitFor();
+   assert.ok((await page.getByText("Total a pagar hoje",{exact:true}).locator("..").innerText()).includes(total));
+   assert.equal(await page.getByText(/Estou ciente de que meu plano/).count(),0);
+   await page.getByRole("button",{name:/Assinatura.*Renova todo mês/i}).click();
+   await page.getByText(/Estou ciente de que meu plano/).waitFor();
+ }
+});
+
+test("cancelar exige confirmação e mantém o período já pago",async t=>{
+ const page=await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"pro",plano:"pro",tutorial_visto:true}});
+ let cancelado=false;
+ await page.route("**/pagamentos/assinaturas**",route=>{
+   if(route.request().method()==="POST")cancelado=true;
+   return route.fulfill({headers:{"access-control-allow-origin":origin},json:cancelado?[]:[{contrato:4,plano:"pro",estado:"authorized",data_fim:"2027-01-13",valor:44.90}]});
+ });
+ await page.addInitScript(()=>localStorage.setItem("metamorphia:auth:token","local"));
+ await page.goto(origin+"/escolas");
+ await page.getByRole("button",{name:"Configurações"}).first().click();
+ await page.getByText("Plano",{exact:true}).first().click();
+ await page.getByText("Cancelar renovação",{exact:true}).click();
+ assert.equal(cancelado,false);
+ await page.getByText("Confirmar cancelamento",{exact:true}).click();
+ await page.getByText(/Renovação cancelada.*13\/01\/2027/).waitFor();
+ assert.equal(cancelado,true);
+});
+
+test("ao editar uma turma, a matéria antiga não fica marcada de forma invisível",async t=>{
+ const page=await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal",tutorial_visto:true},
+ "/escolas":[{id_escola:1,nome_escola:"Escola Horizonte"}]});
+ let materias=["Educação Física"];
+ await page.route("**/turma{,/1}",route=>{
+   const req=route.request();
+   if(req.method()==="PUT")materias=req.postDataJSON().disciplinas;
+   const turma={id_turma:1,id_escola:1,nome_turma:"3º ano A",serie_ano:"3º ano",letra:"A",disciplinas:materias};
+   return route.fulfill({json:req.method()==="PUT"?turma:[turma],headers:{"access-control-allow-origin":origin}});
+ });
+ await page.addInitScript(()=>localStorage.setItem("metamorphia:auth:token","local"));
+ await page.goto(origin+"/turmas");
+ const editar=async()=>{
+   await page.getByRole("button",{name:/Opcoes da turma/}).click();
+   await page.getByText("Editar",{exact:true}).click();
+ };
+ await editar();
+ const salvar=page.getByRole("button",{name:"Salvar",exact:true});
+ await page.getByText("Ed. Física",{exact:true}).click();
+ assert.ok(await salvar.isDisabled());
+ await page.getByText("Geografia",{exact:true}).click();
+ await salvar.click();
+ await salvar.waitFor({state:"hidden"});
+ await page.reload();
+ await editar();
+ await page.getByText("Geografia",{exact:true}).click();
+ assert.ok(await salvar.isDisabled());
+});
+
+test("ao vencer o Pro a seleção permite só duas turmas e cinco alunos por turma", async t=>{
+ const turmas = [1,2,3].map(id=>({id_turma:id,id_escola:1,nome_turma:"Sala "+id}));
+ const alunos = [1,2,3,4,5,6].map(id=>({id_aluno:id,id_turma:1,nome_aluno:"Aluno "+id}));
+ const page=await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal",tutorial_visto:true,selecao_obrigatoria:true},
+ "/escolas":[{id_escola:1,nome_escola:"Escola Horizonte"}],"/turma":turmas,"/Alunos":alunos,
+ "/planos/selecao":{disponivel:true,obrigatoria:true,escolas:[1],turmas:{1:1,2:1,3:1},alunos:{1:1,2:1,3:1,4:1,5:1,6:1},arquivados:{}}});
+ await page.addInitScript(()=>localStorage.setItem("metamorphia:auth:token","local"));
+ await page.goto(origin+"/escolas");
+ await page.getByRole("heading",{name:"Escolher registros ativos"}).waitFor();
+ const marcar=nome=>page.getByRole("checkbox",{name:nome,exact:true});
+ await marcar("Escola Horizonte").check();
+ await marcar("Sala 1").check();
+ await marcar("Sala 2").check();
+ assert.ok(await marcar("Sala 3").isDisabled());
+ for(let i=1;i<=5;i++)await marcar("Aluno "+i).check();
+ assert.ok(await marcar("Aluno 6").isDisabled());
+});
+
+test("retorno consulta o pagamento específico antes de liberar o plano", async t=>{
+ const page=await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal",plano:"pro",tutorial_visto:true}});
+ await page.addInitScript(()=>{
+   localStorage.setItem("metamorphia:auth:token","local");
+   sessionStorage.setItem("metamorphia:pgto:pro","72");
+ });
+ let consultas=0;
+ await page.route("**/pagamentos/72",route=>route.fulfill({json:{id_pgto:72,plano:"pro",status_pagamento:++consultas===1?"Pendente":"Pago",permissoes_liberadas:true},headers:{"access-control-allow-origin":origin}}));
+ await page.goto(origin+"/planos/comprar?status=approved");
+ await page.waitForURL("**/escolas",{timeout:9000});
+ assert.ok(consultas>=2);
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem("metamorphia:pgto:pro")),null);
+});
+
+test("retorno institucional aguarda a liberação do contrato",async t=>{
+ const page=await pagina(t,{"/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"normal",tutorial_visto:true}});
+ await page.addInitScript(()=>{
+   localStorage.setItem("metamorphia:auth:token","local");
+   sessionStorage.setItem("metamorphia:pgto:institucional","74");
+ });
+ let consultas=0;
+ await page.route("**/pagamentos/74",route=>route.fulfill({json:{id_pgto:74,plano:"institucional",status_pagamento:"Pago",permissoes_liberadas:++consultas>1},headers:{"access-control-allow-origin":origin}}));
+ await page.goto(origin+"/planos/institucional?status=approved");
+ await page.waitForURL("**/escolas",{timeout:10000});
+ assert.ok(consultas>=2);
+});

@@ -1,5 +1,7 @@
 "use client";
 
+import { useFiltro } from "@/components/app/state/useFiltro";
+import { chaveBusca } from "@/utils/busca";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,8 +45,8 @@ export default function ConteudoProfessores() {
   const { escolas, turmas, ehAdmin, ehAdminRede, escolaAdmId, hydrated } = useData();
   const { alerta, mostrar, limpar } = useAlerta();
 
-  const [busca, setBusca] = useState("");
-  const [ordenacao, setOrdenacao] = useState("az");
+  const [busca, setBusca] = useFiltro("ConteudoProfessores", "busca", "");
+  const [ordenacao, setOrdenacao] = useFiltro("ConteudoProfessores", "ordenacao", "az");
   const [mostrarForm, setMostrarForm] = useState(false);
   const [emailProfessor, setEmailProfessor] = useState("");
   const [turmaProfessor, setTurmaProfessor] = useState("");
@@ -152,13 +154,13 @@ export default function ConteudoProfessores() {
   }, [professoresQuery.data, convitesQuery.data]);
 
   const professoresFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const termo = chaveBusca(busca);
     const filtrados = termo
       ? professores.filter(
           (p) =>
-            p.nome.toLowerCase().includes(termo) ||
-            p.turmasTexto.toLowerCase().includes(termo) ||
-            p.lecionaTexto.toLowerCase().includes(termo),
+            chaveBusca(p.nome).includes(termo) ||
+            chaveBusca(p.turmasTexto).includes(termo) ||
+            chaveBusca(p.lecionaTexto).includes(termo),
         )
       : professores;
 

@@ -1,3 +1,4 @@
+import { chaveBusca } from "@/utils/busca";
 import {
   apiAiGatewayOrDirect,
   apiDbFetch,
@@ -345,10 +346,11 @@ export async function baixarPeiAlunoPorFiltro(
             ? extrairBimestre(item.periodo)
             : null;
       const itemDisc = (item.disciplina ?? item.componente ?? "").trim().toLowerCase();
-      const bateBim = !bimNum || itemBim === null || itemBim === bimNum;
-      const bateDisc = !filtrarDisc || !itemDisc || itemDisc.includes(discNorm);
+      const bateBim = !bimNum || itemBim === bimNum;
+      const bateDisc = !filtrarDisc || chaveBusca(itemDisc) === chaveBusca(discNorm);
       return bateBim && bateDisc;
-    }) ?? lista[0];
+    });
+  if (!correspondente?.pei_id) return false;
 
   const peiId = correspondente.pei_id;
   const respDoc = await apiAiGatewayOrDirect(
@@ -398,4 +400,28 @@ export async function baixarPeisTurmaZip(
   });
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   return { ok: true };
+}
+
+export type VersaoPei = {
+  pei_id: string;
+  data: string;
+  disciplina?: string | null;
+  bimestre?: number | null;
+};
+
+export async function listarVersoes(id: number): Promise<VersaoPei[]> {
+  const resposta = await apiAiGatewayOrDirect(`/AI/pei/aluno/${id}`, `/alunos/${id}/pei`);
+  if (!resposta.ok) throw new Error("Falha ao consultar o histórico.");
+  return resposta.json();
+}
+
+export async function baixarVersao(id: number, item: VersaoPei) {
+  const chave = encodeURIComponent(item.pei_id);
+  const resposta = await apiAiGatewayOrDirect(
+    `/AI/pei/aluno/${id}/${chave}/docx`, `/alunos/${id}/pei/${chave}/docx`,
+  );
+  if (!resposta.ok) throw new Error("Falha ao baixar esta versão.");
+  const url = URL.createObjectURL(await resposta.blob());
+  baixarArquivoDeAnexo({ name: `PEI_${item.disciplina ?? "documento"}_${chave}.docx`, dataUrl: url });
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }

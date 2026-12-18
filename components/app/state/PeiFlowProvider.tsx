@@ -5,6 +5,8 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
+  useEffect,
   useState,
 } from "react";
 import type { Aluno } from "@/utils/data/types";
@@ -16,8 +18,9 @@ import {
   type Question,
   type StatusPEI,
 } from "@/utils/pei/types";
+import { abrirRascunho } from "@/utils/pei/rascunho";
 import { peiService } from "@/utils/pei/service";
-import { updateAluno } from "@/utils/data/controller";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiDbFetch, getAuthToken, parseNumeroId } from "@/utils/apiClient";
 
 export const CHAVE_PEI = "metamorphia:pei:v3";
@@ -50,6 +53,8 @@ export interface PeiFlowContext {
   anexosAtuais: Anexo[];
   podeAvancar: boolean;
   fluxoEmAndamento: boolean;
+  salvarAgora: () => Promise<boolean>;
+  concluir: () => Promise<boolean>;
   limpar: () => void;
 }
 
@@ -58,12 +63,14 @@ const PeiFlowContexto = createContext<PeiFlowContext | null>(null);
 export function PeiFlowProvider({
   aluno,
   children,
+  inicial,
 }: {
+  inicial?: { disciplina: string; periodo: string };
   aluno: Aluno | null;
   children: React.ReactNode;
 }) {
-  const [componente, setComponente] = useState("");
-  const [periodo, setPeriodo] = useState("");
+  const [componente, setComponente] = useState(inicial?.disciplina ?? "");
+  const [periodo, setPeriodo] = useState(/^[1-4]$/.test(inicial?.periodo ?? "") ? inicial!.periodo : "");
   const [passo, setPasso] = useState<PassoPEI>("form");
   const [status, setStatus] = useState<StatusPEI>("pronto");
   const [erro, setErro] = useState<string | null>(null);
@@ -74,12 +81,51 @@ export function PeiFlowProvider({
   const [conhecimentoRespondido, setConhecimentoRespondido] = useState(false);
   const [descricaoConhecimento, setDescricaoConhecimento] = useState("");
 
+  const rascunho = useRef<Awaited<ReturnType<typeof abrirRascunho>> | null>(null);
+  const salvarAgora = useCallback(async () => {
+    if (!rascunho.current) return false;
+    return rascunho.current.salvar({ questions, respostas, currentIndex });
+  }, [questions, respostas, currentIndex]);
+  const concluir = useCallback(async () => rascunho.current?.concluir() ?? true, []);
+
+  useEffect(() => {
+    if (passo !== "questoes" || !Object.keys(respostas).length) return;
+    const avisar = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", avisar);
+    const timer = setTimeout(async () => {
+      if (await salvarAgora() && !Object.values(respostas).some(r => r.attachments?.length))
+        window.removeEventListener("beforeunload", avisar);
+    }, 550);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("beforeunload", avisar);
+    };
+  }, [passo, respostas, salvarAgora]);
+
   const carregarPerguntas = useCallback(
     async (descricaoOverride?: string) => {
       if (!aluno || !componente || !periodo) return;
       setStatus("carregando");
       setErro(null);
       try {
+        const id = parseNumeroId(aluno.id);
+        if (id === null) throw new Error("Aluno inválido.");
+        setQuestions([]);
+        setRespostas({});
+        setCurrentIndex(0);
+        rascunho.current = null;
+        const sessao = await abrirRascunho(id, componente, periodo);
+        rascunho.current = sessao;
+        if (sessao.inicial) {
+          setQuestions(sessao.inicial.questions);
+          setRespostas(sessao.inicial.respostas);
+          setCurrentIndex(sessao.inicial.currentIndex);
+          setStatus("pronto");
+          return;
+        }
         const descricaoAluno =
           descricaoOverride?.trim() ||
           descricaoConhecimento.trim() ||
@@ -130,6 +176,7 @@ export function PeiFlowProvider({
     await carregarPerguntas();
   }, [componente, periodo, aluno, conhecimentoRespondido, carregarPerguntas]);
 
+  const queryClient = useQueryClient();
   const enviarConhecimentoAluno = useCallback(
     async (texto: string) => {
       const limpo = texto.trim();
@@ -137,28 +184,34 @@ export function PeiFlowProvider({
       setStatus("salvando");
       try {
         const numId = parseNumeroId(aluno.id);
-        if (numId !== null && getAuthToken()) {
-          await apiDbFetch(`/Alunos/${numId}/descricao`, {
-            method: "PATCH",
-            body: JSON.stringify({ desc_aluno: limpo }),
-          }).catch(() => {});
-        }
-        await updateAluno(aluno.id, { descricao: limpo }).catch(() => {});
+        setErro(null);
+        if (numId === null || !getAuthToken()) throw new Error();
+        const gravacao = await apiDbFetch(`/Alunos/${numId}/descricao`, {
+          method: "PATCH",
+          body: JSON.stringify({ desc_aluno: limpo }),
+        });
+        if (!gravacao.ok) throw new Error();
+        void queryClient.invalidateQueries({ queryKey: ["alunos"] });
         setDescricaoConhecimento(limpo);
         setConhecimentoRespondido(true);
         setPasso("questoes");
         await carregarPerguntas(limpo);
       } catch {
+        setErro("Não foi possível salvar. Confira a conexão e tente novamente.");
         setStatus("pronto");
       }
     },
-    [aluno, status, carregarPerguntas],
+    [aluno, status, carregarPerguntas, queryClient],
   );
 
-  const irParaForm = useCallback(() => {
+  const irParaForm = useCallback(async () => {
+    if (Object.keys(respostas).length && !(await salvarAgora())) {
+      setErro("Não foi possível salvar. Confira a conexão e tente novamente.");
+      return;
+    }
     setPasso("form");
     setStatus("pronto");
-  }, []);
+  }, [respostas, salvarAgora]);
 
   const tentarNovamente = useCallback(() => {
     carregarPerguntas();
@@ -179,10 +232,7 @@ export function PeiFlowProvider({
       setMostrarRevisao(true);
       return;
     }
-    setStatus("salvando");
-    await new Promise((resolver) => setTimeout(resolver, 350));
     setCurrentIndex((indice) => indice + 1);
-    setStatus("pronto");
   }, [podeAvancar, status, questions, currentIndex]);
 
   const selecionarOpcao = useCallback(
@@ -260,6 +310,7 @@ export function PeiFlowProvider({
   );
 
   const limpar = useCallback(() => {
+    rascunho.current = null;
     setComponente("");
     setPeriodo("");
     setPasso("form");
@@ -302,6 +353,8 @@ export function PeiFlowProvider({
       anexosAtuais: respostaAtual.attachments ?? [],
       podeAvancar,
       fluxoEmAndamento,
+      salvarAgora,
+      concluir,
       limpar,
     }),
     [
@@ -328,6 +381,8 @@ export function PeiFlowProvider({
       respostaAtual,
       podeAvancar,
       fluxoEmAndamento,
+      salvarAgora,
+      concluir,
       limpar,
     ],
   );

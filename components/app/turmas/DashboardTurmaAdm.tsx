@@ -1,5 +1,6 @@
 "use client";
 
+import { useFiltro } from "@/components/app/state/useFiltro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -104,8 +105,8 @@ export default function DashboardTurmaAdm({
 }: DashboardTurmaAdmProps) {
   const { alerta, mostrar, limpar } = useAlerta();
 
-  const [busca, setBusca] = useState("");
-  const [ordenacao, setOrdenacao] = useState("az");
+  const [busca, setBusca] = useFiltro(`turma-${turmaId}`, "busca", "");
+  const [ordenacao, setOrdenacao] = useFiltro(`turma-${turmaId}`, "ordenacao", "az");
   const [mostrarForm, setMostrarForm] = useState(false);
   const [idEmEdicao, setIdEmEdicao] = useState<string | null>(null);
   const [idEmExclusao, setIdEmExclusao] = useState<string | null>(null);

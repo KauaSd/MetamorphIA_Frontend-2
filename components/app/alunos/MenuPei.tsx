@@ -6,6 +6,7 @@ import DescriptionIcon from "@/public/description.svg";
 import DownloadIcon from "@/public/file_download.svg";
 
 interface MenuPeiProps {
+  onHistorico?: () => void;
   onCriar: () => void;
   onBaixar?: () => void;
   disciplinasConcluidas?: string[];
@@ -25,6 +26,7 @@ const CLASSE_ITEM = `
 `;
 
 export default function MenuPei({
+  onHistorico,
   onCriar,
   onBaixar,
   disciplinasConcluidas = [],
@@ -146,6 +148,10 @@ export default function MenuPei({
             <Encaracolado src={DownloadIcon.src} className="h-[14px] w-[14px] shrink-0" />
             <span>Baixar</span>
           </button>
+          {onHistorico && <button type="button" role="menuitem" onClick={onHistorico} className={CLASSE_ITEM}>
+            <Encaracolado src={DescriptionIcon.src} className="h-[14px] w-[14px] shrink-0" />
+            Histórico
+          </button>}
         </div>
       </div>
     </div>

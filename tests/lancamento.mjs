@@ -461,7 +461,10 @@ test("chat mantém a orientação legível no celular", async t=>{
 
 **Faça uma rodada junto com ele.** Mostre três pontos no dado e avance três casas devagar, tocando em cada uma. Depois, devolva a peça, deixe o dado à vista e diga apenas “Agora é sua vez”. Dê tempo para ele tentar.
 
-**Observe se ele avança uma casa por ponto.** Se conseguir com menos fala, mantenha a pista visual e reduza a ajuda aos poucos. Se ainda pular casas, experimente duas tampinhas. A cada casa, ele afasta uma tampinha. Assim, consegue ver quantos movimentos faltam.`},headers:{"access-control-allow-origin":origin}}));
+**Observe se ele avança uma casa por ponto.** Se conseguir com menos fala, mantenha a pista visual e reduza a ajuda aos poucos. Se ainda pular casas, experimente duas tampinhas. A cada casa, ele afasta uma tampinha. Assim, consegue ver quantos movimentos faltam.
+
+1️⃣ Conte 1️⃣ → 2️⃣.
+2️⃣ Aguarde. 🎯`},headers:{"access-control-allow-origin":origin}}));
  await page.route("**/conversas/recentes**",route=>route.fulfill({json:[{conversa_id:"teste",id_aluno:7,titulo:"Contagem"}],headers:{"access-control-allow-origin":origin}}));
  await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
  await page.getByText("Estudante QA",{exact:true}).first().waitFor({state:"attached",timeout:4000});
@@ -472,6 +475,238 @@ test("chat mantém a orientação legível no celular", async t=>{
  const trecho=page.getByText("Faça uma rodada junto com ele.",{exact:true});
  await trecho.waitFor({timeout:9000});
  const bolha=trecho.locator("../../..");
+ await bolha.locator("ol").waitFor({timeout:3000});
  assert.equal(await bolha.locator("p").count(),3);
+ assert.equal(await bolha.locator("li").count(),2);
+ assert.equal(await bolha.locator("li").first().innerText(),"Conte 1 → 2.");
+ assert.equal(await bolha.locator("li").last().innerText(),"Aguarde.");
+ assert.equal(await bolha.locator("ol").evaluate(el=>getComputedStyle(el).rowGap),"12px");
+ assert.equal(await bolha.locator("ol").evaluate(el=>getComputedStyle(el.parentElement).rowGap),"16px");
  assert.ok(await bolha.evaluate(el=>el.scrollWidth<=el.clientWidth && getComputedStyle(el).borderTopLeftRadius==="36px"));
+});
+
+test("QoL busca aluno sem acentos", async t=>{
+ const page=await painel(t);
+ await page.route("**/Alunos",route=>route.fulfill({json:[{id_aluno:7,id_turma:1,nome_aluno:"João Miguel"}]}));
+ await page.goto(origin+"/alunos");
+ await page.getByText("João Miguel").first().waitFor();
+ const campo=page.getByPlaceholder("Procurar alunos...");
+ await campo.fill("xxxx");
+ await page.getByText("Tente outro termo de busca.").waitFor();
+ await campo.fill("joao");
+ assert.equal(await campo.inputValue(),"joao");
+ await page.getByText("Tente outro termo de busca.").waitFor({state:"hidden",timeout:800});
+ await page.getByText("João Miguel").first().waitFor({timeout:1200});
+ assert.ok(await page.getByText("João Miguel").first().isVisible());
+});
+
+test("QoL download respeita a matéria escolhida",async t=>{
+ const page=await painel(t,{peis_por_disciplina:{total:1,concluidos:1,todos_concluidos:true,disciplinas:[{disciplina:"Matemática",status:"concluido"}]}});
+ await page.route("**/{AI/pei/aluno/7,alunos/7/pei}",r=>r.fulfill({json:[{pei_id:"outro"},{pei_id:"certo",disciplina:"Matemática"}]}));
+ await page.route("**/*/docx",r=>r.fulfill({body:"teste"}));
+ await page.getByRole("button",{name:"PEI",exact:true}).first().click();
+ await page.getByText("Baixar",{exact:true}).first().click();
+ const req=page.waitForRequest("**/*/docx");
+ await page.getByRole("menuitem",{name:"Matemática"}).click();
+ assert.match((await req).url(),/\/certo\/docx$/);
+});
+
+test("QoL chat recupera texto quando a IA falha",async t=>{
+ const page=await painel(t);
+ await page.route("**/{AI/chat/aluno/7,alunos/7/chat}",r=>r.fulfill({status:503,json:{detail:"Serviço indisponível"}}));
+ await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+ const input=page.getByRole("textbox").last();
+ const texto="Como trabalhar contagem na turma?";
+ await input.fill(texto);
+ const resposta=page.waitForResponse("**/{AI/chat/aluno/7,alunos/7/chat}");
+ await page.getByRole("button",{name:"Enviar mensagem"}).click();
+ await resposta;
+ await page.waitForFunction(el=>!el.disabled,await input.elementHandle());
+ assert.equal(await input.inputValue(),texto);
+});
+
+async function abrirPei(page){
+ await page.goto(origin+"/chat?alunoId=7&gerarPei=true");
+ await page.getByText("Criar agora",{exact:true}).click();
+ await page.getByText("Selecione o bimestre",{exact:true}).click();
+ await page.getByText("1º Bimestre",{exact:true}).first().click();
+ await page.getByRole("button",{name:"Avancar",exact:true}).click();
+}
+test("QoL rascunho do PEI volta após recarregar",async t=>{
+ const page=await painel(t);
+ let salvo=null;
+ await page.route("**/Alunos/7/rascunho-pei?*",r=>{
+   if(r.request().method()==="PUT") salvo={...r.request().postDataJSON(),versao:1};
+   return r.fulfill({body:JSON.stringify(salvo),contentType:"application/json"});
+ });
+ await page.route("**/{AI/pei/aluno/7/inicial,alunos/7/pei/inicial}",r=>r.fulfill({json:{perguntas:[{numero:1,pergunta_geral:"Contagem",subperguntas:[{id_subpergunta:"q1",pergunta:"Como conta?",opcoes:["Usa blocos"]}]}]}}));
+ await abrirPei(page);
+ const campo=page.getByRole("textbox").last();
+ await campo.fill("Conta com blocos de madeira");
+ await page.waitForResponse(r=>r.url().includes("rascunho-pei")&&r.request().method()==="PUT",{timeout:2300});
+ await abrirPei(page);
+ await page.getByText("Como conta?",{exact:false}).first().waitFor();
+ assert.equal(await campo.inputValue(),"Conta com blocos de madeira");
+});
+
+test("QoL preserva a descrição quando a gravação falha",async t=>{
+ const page=await painel(t);
+ await page.route("**/Alunos",r=>r.fulfill({json:[{id_aluno:7,id_turma:1,nome_aluno:"Estudante QA"}]}));
+ await page.route("**/Alunos/7/descricao",r=>r.fulfill({status:503,json:{}}));
+ await abrirPei(page);
+ const campo=page.getByPlaceholder("Digite sua resposta aqui");
+ await campo.fill("Usa blocos de madeira");
+ await page.getByRole("button",{name:"Enviar resposta"}).click();
+ await page.getByText("Não foi possível salvar. Confira a conexão e tente novamente.").waitFor({timeout:2000});
+ assert.equal(await campo.inputValue(),"Usa blocos de madeira");
+});
+
+test("QoL não confirma o salvamento após conflito entre abas", async t=>{
+ const page=await painel(t);
+ await page.route("**/Alunos/7/rascunho-pei?*",r=>r.request().method()==="PUT"
+   ? r.fulfill({status:409,json:{detail:"Versão diferente"}})
+   : r.fulfill({json:{versao:1,conteudo:{questions:[{id:"q",order:1,text:"Como conta?",options:[],selectionMode:"single",hasNext:false}],respostas:{},currentIndex:0}}}));
+ await abrirPei(page);
+ const campo=page.getByRole("textbox").last();
+ await campo.fill("Observação nova");
+ await page.getByRole("button",{name:"Fechar painel"}).click();
+ await page.getByText(/Se sair, você perderá/).waitFor();
+ await page.getByRole("button",{name:"Continuar",exact:true}).click();
+ assert.equal(await campo.inputValue(),"Observação nova");
+});
+
+test("QoL ações da IA copiam e repetem só o último pedido",async t=>{
+ const page=await painel(t);
+ await page.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async texto=>window.copia=texto}}));
+ const pedidos=[];
+ await page.route("**/{AI/chat/aluno/7,alunos/7/chat}",route=>{
+   pedidos.push(route.request().postDataJSON().mensagem);
+   return route.fulfill({json:{conversa_id:"teste",resposta:pedidos.length===1?"Conte **três** blocos.":"Separe três lápis."}});
+ });
+ await page.route("**/conversas/recentes**",r=>r.fulfill({json:[{conversa_id:"teste",id_aluno:7,titulo:"Contagem"}]}));
+ await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+ await page.getByRole("textbox").last().fill("Como trabalhar a contagem?");
+ await page.getByRole("button",{name:"Enviar mensagem"}).click();
+ await page.getByRole("button",{name:"Copiar",exact:true}).click({timeout:3500});
+ assert.equal(await page.evaluate(()=>window.copia),"Conte **três** blocos.");
+ await page.getByRole("button",{name:"Gerar novamente"}).click();
+ await page.getByText("Separe três lápis.").waitFor();
+ assert.deepEqual(pedidos,["Como trabalhar a contagem?","Como trabalhar a contagem?"]);
+ assert.equal(await page.getByRole("button",{name:"Gerar novamente"}).count(),1);
+ assert.ok(await page.getByText("três",{exact:true}).first().isVisible());
+});
+
+test("QoL respeita movimento reduzido ao mostrar a resposta",async t=>{
+ const page=await painel(t);
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await page.addInitScript(()=>{
+   window.movimentos=[];
+   const original=Element.prototype.scrollIntoView;
+   Element.prototype.scrollIntoView=function(opcoes){
+     if(opcoes?.behavior==="smooth") window.movimentos.push("suave");
+     original.call(this,opcoes);
+   };
+ });
+ await page.route("**/{AI/chat/aluno/7,alunos/7/chat}",r=>r.fulfill({json:{conversa_id:"teste",resposta:"Observe como conta os blocos."}}));
+ await page.route("**/conversas/recentes**",r=>r.fulfill({json:[{conversa_id:"teste",id_aluno:7,titulo:"Contagem"}]}));
+ await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+ await page.getByRole("textbox").last().fill("Como trabalhar contagem?");
+ await page.getByRole("button",{name:"Enviar mensagem"}).click();
+ await page.getByRole("button",{name:"Gerar novamente"}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.movimentos),[]);
+});
+
+test("Rotina conserva busca ao voltar à lista de alunos",async t=>{
+ const page=await painel(t);
+ await page.goto(origin+"/alunos");
+ const campo=page.getByPlaceholder("Procurar alunos...");
+ await campo.fill("Estudante");
+ await page.locator('a[href*="/dashboardAluno?id=7"]').last().click();
+ await page.waitForURL("**/dashboardAluno?id=7");
+ await page.goBack();
+ assert.equal(await campo.inputValue(),"Estudante");
+});
+
+// Ative NEXT_PUBLIC_PREVIA_ROTINA=1 tanto no build quanto ao executar estes testes.
+const testePrevia = process.env.NEXT_PUBLIC_PREVIA_ROTINA === "1" ? test : test.skip;
+testePrevia("Rotina baixa a versão escolhida no histórico",async t=>{
+ const page=await painel(t);
+ await page.route("**/{AI/pei/aluno/7,alunos/7/pei}",r=>r.fulfill({json:[
+ {pei_id:"novo",data:"2026-05-01T12:00:00Z",disciplina:"Matemática",bimestre:2},
+ {pei_id:"antigo",data:"2026-03-12T12:00:00Z",disciplina:"Matemática",bimestre:1}]}));
+ await page.route("**/*/docx",r=>r.fulfill({body:"teste"}));
+ await page.getByRole("button",{name:"PEI",exact:true}).first().click();
+ await page.getByRole("menuitem",{name:"Histórico"}).click();
+ const dialog=page.getByRole("dialog");
+ await page.setViewportSize({width:360,height:740});
+ assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await dialog.getByText(/12\/03\/2026/).waitFor();
+ const arquivo=page.waitForEvent("download");
+ await dialog.getByRole("button",{name:"Baixar"}).last().click();
+ assert.match((await arquivo).suggestedFilename(),/antigo/);
+});
+
+testePrevia("Rotina entrega PEI após navegar sem mudar de página",async t=>{
+ const page=await painel(t);
+ await page.route("**/Alunos/7/rascunho-pei?*",r=>r.fulfill({json:{versao:1,conteudo:{questions:[{id:"q",order:1,text:"Como conta?",options:[],selectionMode:"single",hasNext:false}],respostas:{q:{questionId:"q",freeText:"Usa blocos",selectedOptionIds:[]}},currentIndex:0}}}));
+ let liberar;
+ const espera=new Promise(resolve=>{liberar=resolve});
+ await page.route("**/{AI/pei/aluno/7,alunos/7/pei}",async r=>{
+   await espera;
+   await r.fulfill({json:{pei_id:"p1",arquivo_nome:"teste.docx",documento_docx_base64:"dGVzdGU="}});
+ });
+ await abrirPei(page);
+ await page.getByRole("button",{name:"Próxima pergunta"}).click();
+ await page.getByRole("button",{name:"Sim",exact:true}).click();
+ try {
+   await page.getByText(/Você pode navegar/).waitFor({timeout:2500});
+   await page.locator('a[href="/alunos"]').first().evaluate(el=>el.click());
+   await page.waitForURL("**/alunos");
+ } finally { liberar(); }
+ await page.getByText(/PEI pronto/).waitFor();
+ assert.equal(new URL(page.url()).pathname,"/alunos");
+});
+
+testePrevia("Rotina salva resposta e remove da lista de favoritos", async t=>{
+ const page=await painel(t);
+ let itens=[];
+ await page.route("**/Alunos/rotina/favoritos**",r=>{
+   if(r.request().method()==="PUT") itens=[{...r.request().postDataJSON(),id:24}];
+   if(r.request().method()==="DELETE") itens=[];
+   return r.fulfill({json:itens});
+ });
+ await page.route("**/{AI/chat/aluno/7,alunos/7/chat}",r=>r.fulfill({json:{conversa_id:"teste",resposta:"Separe cinco blocos."}}));
+ await page.route("**/conversas/recentes**",r=>r.fulfill({json:[{conversa_id:"teste",id_aluno:7,titulo:"Contagem"}]}));
+ await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+ await page.getByRole("textbox").last().fill("Como trabalhar contagem?");
+ await page.getByRole("button",{name:"Enviar mensagem"}).click();
+ await page.getByRole("button",{name:"Favoritar",exact:true}).click();
+ await page.getByText("Favoritada",{exact:true}).waitFor();
+ await page.goto(origin+"/alunos");
+ await page.getByRole("button",{name:"Favoritos"}).click();
+ await page.setViewportSize({width:360,height:740});
+ assert.ok(await page.getByRole("dialog").evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await page.getByRole("dialog").getByText("Separe cinco blocos.").waitFor();
+ await page.getByRole("button",{name:"Remover dos favoritos"}).click();
+ await page.getByText("Nenhuma resposta favorita.").waitFor();
+ assert.deepEqual(itens,[]);
+});
+
+testePrevia("Rotina distingue PEI em andamento e observação feita",async t=>{
+ const page=await painel(t);
+ await page.route("**/Alunos/rotina/pendencias?*",r=>r.fulfill({json:[{id_aluno:7,concluidas:[],rascunhos:["matematica"],observadas:["matematica"]}]}));
+ await page.goto(origin+"/alunos");
+ await page.getByRole("button",{name:"Pendências"}).click();
+ const painelRotina=page.getByRole("dialog");
+ await page.setViewportSize({width:360,height:740});
+ await painelRotina.waitFor();
+ assert.ok(await painelRotina.evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await painelRotina.getByText(/Rascunho salvo/).waitFor();
+ await painelRotina.getByRole("button",{name:/Sem observação/}).click();
+ await painelRotina.getByText("Nenhuma pendência neste filtro.").waitFor();
+ await painelRotina.getByRole("button",{name:/PEIs pendentes/}).click();
+ await painelRotina.getByRole("link",{name:"Continuar"}).click();
+ await page.waitForURL("**/chat?**");
+ assert.equal(new URL(page.url()).searchParams.get("disciplina"),"matematica");
+ await page.getByRole("button",{name:"Avancar",exact:true}).waitFor();
 });

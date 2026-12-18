@@ -1,5 +1,7 @@
 "use client";
 
+import { useFiltro } from "@/components/app/state/useFiltro";
+import { chaveBusca } from "@/utils/busca";
 import { useMemo, useState } from "react";
 import HeaderPag from "@/components/app/turmas/HeaderPagTurmas";
 import BarraPesquisa from "@/components/common/Input";
@@ -15,7 +17,7 @@ import { ALERTAS } from "@/utils/alertas";
 export default function ConteudoTurmas() {
   const { turmas, alunos, escolas, ehAdminRede, podeGerenciarTurmas, recarregar, hydrated } = useData();
   const [mostrarForm, setMostrarForm] = useState(false);
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useFiltro("ConteudoTurmas", "busca", "");
   const [idEmEdicao, setIdEmEdicao] = useState<string | null>(null);
   const [idEmExclusao, setIdEmExclusao] = useState<string | null>(null);
   const { alerta, mostrar, limpar } = useAlerta();
@@ -81,9 +83,9 @@ export default function ConteudoTurmas() {
   }
 
   const turmasFiltradas = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const termo = chaveBusca(busca);
     if (!termo) return turmas;
-    return turmas.filter((turma) => turma.nome.toLowerCase().includes(termo));
+    return turmas.filter((turma) => chaveBusca(turma.nome).includes(termo));
   }, [turmas, busca]);
 
   const temTurma = turmas.length > 0;

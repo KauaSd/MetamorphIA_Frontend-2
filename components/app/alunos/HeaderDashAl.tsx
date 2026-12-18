@@ -9,6 +9,7 @@ import FilePEIIcon from "@/public/filePEI.svg";
 import Link from "next/link";
 import TagNeuro from "@/components/common/TagNeuro";
 import VerMais from "@/components/common/VerMais";
+import HistoricoPei from "./HistoricoPei";
 import MenuPei from "@/components/app/alunos/MenuPei";
 import { pegainicial } from "@/utils/pegariniciais";
 import { corDoNome } from "@/utils/cores";
@@ -55,6 +56,7 @@ export default function HeaderDashAl({
 
   const [isOpen, setIsOpen] = useState(false);
   const [isPeiOpen, setIsPeiOpen] = useState(false);
+  const [historico, abrirHistorico] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPeiRef = useRef<HTMLDivElement>(null);
 
@@ -195,6 +197,10 @@ export default function HeaderDashAl({
             {isPeiOpen ? (
               <div className="absolute right-0 top-full mt-2 z-50">
                 <MenuPei
+                  onHistorico={process.env.NEXT_PUBLIC_PREVIA_ROTINA === "1" ? () => {
+                    setIsPeiOpen(false);
+                    abrirHistorico(true);
+                  } : undefined}
                   onCriar={handleCriarPei}
                   onBaixar={handleBaixarPei}
                   disciplinasConcluidas={disciplinasConcluidas}
@@ -211,6 +217,7 @@ export default function HeaderDashAl({
             ) : null}
           </div>
 
+          {historico && <HistoricoPei alunoId={aluno.id} fechar={() => abrirHistorico(false)} />}
           {/* menu de acoes do aluno - mesma linguagem do card Aluno */}
           {onEditar || onExcluir ? (
             <div className={`relative shrink-0 ${isOpen ? "z-50" : "z-20"}`} ref={menuRef}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+import { obterOpcoesComponente } from "@/utils/pei/opcoes";
 import DropDown from "@/components/common/DropDown";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -26,9 +28,12 @@ const focos = ["Autonomia nas atividades", "Foco e atenção", "Regulação emoc
 export default function Acompanhamento({ alunoId, materias }: Props) {
   const id = parseNumeroId(alunoId);
   const url = `/Alunos/${id}/acompanhamento`;
-  const [materia, selecionar] = useState("");
-  const [editando, editar] = useState(false);
-  const [periodo, definirPeriodo] = useState(1);
+  const params = useSearchParams();
+  const abrir = params.get("registrar") === "1";
+  const inicial = obterOpcoesComponente(materias).find(m => m.value === params.get("disciplina"));
+  const [materia, selecionar] = useState(abrir && inicial ? inicial.label : "");
+  const [editando, editar] = useState(abrir);
+  const [periodo, definirPeriodo] = useState(abrir && /^[1-4]$/.test(params.get("bimestre") ?? "") ? Number(params.get("bimestre")) : 1);
   const [texto, escrever] = useState("");
   const [foco, escolher] = useState(focos[0]);
   const [sugestao, definir] = useState("");

@@ -20,7 +20,7 @@ export interface ChatInputProps {
   anexos?: Anexo[];
   onAdicionarAnexos?: (files: File[]) => void;
   onRemoverAnexo?: (nome: string) => void;
-  onSubmit?: (texto: string, anexos: Anexo[]) => void;
+  onSubmit?: (texto: string, anexos: Anexo[]) => void | Promise<void | false>;
 }
 
 export default function ChatInput({
@@ -107,7 +107,14 @@ export default function ChatInput({
     if (disabled) return;
     const texto = textoAtual.trim();
     if (!texto && listaAnexos.length === 0) return;
-    onSubmit?.(texto, listaAnexos);
+    const envio = onSubmit?.(texto, listaAnexos);
+    if (envio && limparAoEnviar) {
+      void envio.then(resultado => {
+        if (resultado !== false) return;
+        if (!textoControlado) setInputValue(atual => atual || texto);
+        if (!controlado) setAnexosInternos(atuais => atuais.length ? atuais : listaAnexos);
+      });
+    }
     if (limparAoEnviar) {
       atualizarTexto("");
       if (!controlado) {

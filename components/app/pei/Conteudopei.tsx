@@ -12,10 +12,12 @@ import Icon from "@/public/icon.png"
 import { OPCOES_PERIODO, componenteLabel, obterOpcoesComponente } from "@/utils/pei/opcoes"
 import { baixarArquivoDeAnexo, getSavedUserProfile } from "@/utils/apiClient"
 import { letraDaOpcao } from "@/utils/pei/types"
+import { useGeracaoPei } from "./GeracaoPei"
 import { peiService } from "@/utils/pei/service"
 import type { Aluno, AnexoMensagem } from "@/utils/data/types"
 
 interface ConteudopeiProps {
+    inicial?: { disciplina: string; periodo: string }
     onFechar?: () => void
     onCriarAgora?: () => void
     onConcluirPei?: (
@@ -37,7 +39,7 @@ interface ConteudopeiProps {
 
 export default function Conteudopei(props: ConteudopeiProps) {
     return (
-        <PeiFlowProvider aluno={props.aluno ?? null}>
+        <PeiFlowProvider aluno={props.aluno ?? null} inicial={props.inicial}>
             <ConteudopeiConteudo {...props} />
         </PeiFlowProvider>
     )
@@ -62,6 +64,7 @@ function ConteudopeiConteudo({
         componente,
         periodo,
         status,
+        erro,
         questions,
         respostas,
         respostaAtual,
@@ -77,6 +80,8 @@ function ConteudopeiConteudo({
         adicionarAnexos,
         removerAnexo,
         confirmarTexto,
+        salvarAgora,
+        concluir,
         limpar,
     } = usePeiFlow()
 
@@ -109,10 +114,18 @@ function ConteudopeiConteudo({
     const emQuestoes = passo === "questoes"
     const emConhecer = passo === "conhecer"
 
-    function fechar() {
-        if (gerandoPei) return
-        if (fluxoEmAndamento) setMostrarConfirmacao(true)
-        else onFechar?.()
+    const [avisoSaida, setAvisoSaida] = useState("")
+    async function fechar() {
+        if (gerandoPei || status === "salvando") return
+        if (!fluxoEmAndamento) return onFechar?.()
+        const temRespostas = Object.keys(respostas).length > 0
+        const temAnexos = Object.values(respostas).some(r => r.attachments?.length)
+        const salvo = temRespostas && await salvarAgora()
+        const aviso = !temRespostas ? "Deseja sair do PEI?" : salvo
+            ? "Respostas salvas. Deseja sair?"
+            : "Não foi possível salvar. Se sair, você perderá as últimas alterações."
+        setAvisoSaida(aviso + (temAnexos ? " Ao voltar, envie os anexos novamente." : ""))
+        setMostrarConfirmacao(true)
     }
 
     async function handleImportarArquivo(files: FileList | null) {
@@ -145,12 +158,28 @@ function ConteudopeiConteudo({
         }
     }
 
+    const iniciar = useGeracaoPei()
     async function confirmarPei() {
         if (gerandoPei) return
+        const origem = window.location.href
+        const segundoPlano = process.env.NEXT_PUBLIC_PREVIA_ROTINA === "1"
+        const trabalho = segundoPlano && aluno ? iniciar(aluno.id) : null
+        if (segundoPlano && !trabalho) {
+            setErroGeracao("Aguarde a conclusão do PEI em andamento.")
+            return
+        }
         setErroGeracao(null)
         setGerandoPei(true)
         setAcaoPei("gerando")
         try {
+            const salvo = await salvarAgora()
+            if (trabalho && !trabalho.ativo()) return
+            if (trabalho && !salvo) {
+                trabalho.terminar("erro")
+                setErroGeracao("Não foi possível salvar. Confira a conexão e tente novamente.")
+                return
+            }
+            if (trabalho) onFechar?.()
             const linhas = questions.map((pergunta, idx) => {
                 const resp = respostas[pergunta.id]
                 const escolhidas = pergunta.options
@@ -186,6 +215,7 @@ function ConteudopeiConteudo({
                         respostas,
                     })
                 } catch (erro) {
+                    trabalho?.terminar("erro")
                     setErroGeracao(
                         erro instanceof Error
                             ? erro.message
@@ -193,6 +223,7 @@ function ConteudopeiConteudo({
                     )
                     return
                 }
+                if (trabalho && !trabalho.ativo()) return
                 if (gerado?.anexo) {
                     anexosGerados = [gerado.anexo]
                     baixarArquivoDeAnexo(gerado.anexo)
@@ -202,6 +233,15 @@ function ConteudopeiConteudo({
                 pendentes = gerado?.disciplinasPendentes ?? []
             }
 
+            if (!anexosGerados?.length) {
+                trabalho?.terminar("erro")
+                setErroGeracao("Não foi possível gerar o PEI. Tente novamente.")
+                return
+            }
+            const removido = await concluir()
+            if (trabalho && !trabalho.ativo()) return
+            trabalho?.terminar("pronto", removido ? undefined : "O rascunho não pôde ser removido.")
+            if (trabalho && window.location.href !== origem) return
             const blocoDocumento = respostasGeraisDoc && Object.keys(respostasGeraisDoc).length > 0
                 ? `\n\n---\n\n**Texto consolidado que irá para o documento do PEI:**\n\n${Object.entries(respostasGeraisDoc)
                       .map(([pergunta, texto]) => `**${pergunta}**\n${texto}`)
@@ -218,6 +258,7 @@ function ConteudopeiConteudo({
                 ? `A criação do PEI de **${nomeComp}** foi um sucesso! 🎉\nAbaixo estão as suas respostas e o texto que irá para o documento. Se quiser trocar ou ajustar alguma resposta, é só me pedir aqui no chat!\n\n---\n\n${linhas.join("\n\n")}${blocoDocumento}\n\n---\n\nQuando estiver tudo certo e quiser baixar o arquivo **.docx**, basta digitar **"Documento"**!${avisoPendentes}`
                 : `Registrei as respostas do PEI abaixo, mas não foi possível gerar o arquivo **.docx** no servidor agora (verifique se sua sessão ainda está ativa ou faça login novamente).\n\n---\n\n${linhas.join("\n\n")}`
 
+            if (!removido) console.warn("Não foi possível remover o rascunho do PEI.")
             setMostrarRevisao(false)
             limpar()
             onConcluirPei?.(mensagem, anexosGerados, {
@@ -225,6 +266,7 @@ function ConteudopeiConteudo({
                 tituloConversa: `PEI - ${nomeComp}`,
             })
         } finally {
+            trabalho?.terminar("erro")
             setGerandoPei(false)
             setAcaoPei(null)
         }
@@ -290,6 +332,7 @@ function ConteudopeiConteudo({
                                 Para começar, conte-nos como ele é em sala de aula. Quais são as maiores
                                 dificuldades? E os pontos fortes e interesses? O que o engaja e o que não funciona?
                             </p>
+                            {erro && <p role="alert" className="text-sm text-primary">{erro}</p>}
                             <div className="pt-1">
                                 <ChatInput
                                     validarPrivacidade
@@ -297,7 +340,7 @@ function ConteudopeiConteudo({
                                     placeholder="Digite sua resposta aqui"
                                     enviarLabel="Enviar resposta"
                                     disabled={status === "salvando"}
-                                    limparAoEnviar
+                                    limparAoEnviar={false}
                                     className="bg-surface-muted"
                                     onSubmit={(texto) => {
                                         if (texto.trim()) {
@@ -311,6 +354,7 @@ function ConteudopeiConteudo({
                 </div>
             ) : emQuestoes ? (
                 <div className="flex w-full flex-1 flex-col items-center justify-center py-2">
+                    {erro && questions.length > 0 && <p role="alert">{erro}</p>}
                     <GuidedQuestionsScreen
                         chatInput={
                             <ChatInput
@@ -495,7 +539,7 @@ function ConteudopeiConteudo({
             <div className="fixed inset-0 z-[100] flex items-center justify-center bg-surface-inverse/50 px-4">
                 <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-[70px] bg-surface-base px-6 py-8 text-center">
                     <p className="text-base text-primary sm:text-lg">
-                        Seu progresso foi salvo. Deseja sair?
+                        {avisoSaida}
                     </p>
                     <div className="flex gap-3">
                         <Button onClick={() => setMostrarConfirmacao(false)} className="w-auto px-6">

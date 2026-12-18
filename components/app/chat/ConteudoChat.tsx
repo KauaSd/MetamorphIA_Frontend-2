@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isValidElement } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { FileText } from "lucide-react";
+import { Estrela } from "../alunos/Favoritos";
+import { Copy, FileText, RotateCw } from "lucide-react";
 
 import ChatTgAluno from "@/components/app/chat/ChatTgAluno";
 import Conteudopei from "@/components/app/pei/Conteudopei";
@@ -66,6 +68,17 @@ function Dots() {
   );
 }
 
+// Respostas antigas também podem conter marcadores gráficos em vez de Markdown.
+function formatarMensagemIA(texto: string) {
+  return texto
+    .replace(/🔟/gu, "10\u20e3")
+    .replace(/^([ \t]*)(10|[0-9])\uFE0F?\u20E3[ \t]+(?=[\p{L}*])/gmu, "$1$2. ")
+    .replace(/([0-9])\uFE0F?\u20E3/gu, "$1")
+    .replace(/(?:[\u{1F300}-\u{1FAFF}✨⭐✅☑⚠❗❓✔✏▪▶📎]\uFE0F?\u200D?)+/gu, "")
+    .replace(/^[ \t]+(?=\*\*)|[ \t]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export default function ConteudoChat() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
@@ -98,11 +111,25 @@ export default function ConteudoChat() {
   const [ultimasOpcoes, setUltimasOpcoes] = useState<OpcaoAdaptacao[]>([]);
   const [isThinking, setIsThinking] = useState(false);
   const [mostrarPainel, setMostrarPainel] = useState(deveAbrirPei);
-  const [mostrarCriacao, setMostrarCriacao] = useState(false);
+  const iniciarForm = deveAbrirPei && searchParams.has("disciplina") && searchParams.has("bimestre");
+  const [mostrarCriacao, setMostrarCriacao] = useState(iniciarForm);
   const [peiPendenteAnexos, setPeiPendenteAnexos] = useState<AnexoMensagem[] | null>(null);
   const [peiEditadoNoChat, setPeiEditadoNoChat] = useState(false);
+  const [repetir, setRepetir] = useState<{ id: string; texto: string } | null>(null);
+  const [copia, setCopia] = useState({ id: "", aviso: "" });
+
+  async function copiar(id: string, texto: string) {
+    try {
+      await navigator.clipboard.writeText(formatarMensagemIA(texto));
+      setCopia({ id, aviso: "Copiado" });
+    } catch {
+      setCopia({ id, aviso: "Selecione e copie o texto" });
+    }
+  }
+
   const abortRef = useRef<AbortController | null>(null);
   const transicionandoIdRef = useRef<string | null>(null);
+  const seguirConversa = useRef(true);
   const mensagensEndRef = useRef<HTMLDivElement | null>(null);
   const chaveRotaAtual = `${conversaId ?? ""}|${alunoId ?? ""}|${deveAbrirPei ? "pei" : ""}|${novaConversa ? "nova" : ""}`;
   const chaveRotaAnteriorRef = useRef(chaveRotaAtual);
@@ -118,14 +145,15 @@ export default function ConteudoChat() {
     transicionandoIdRef.current = null;
 
     abortRef.current?.abort();
+    setRepetir(null);
     setRascunho([]);
     setUltimasOpcoes([]);
     setIsThinking(false);
     setPeiPendenteAnexos(null);
     setPeiEditadoNoChat(false);
     setMostrarPainel(deveAbrirPei);
-    setMostrarCriacao(false);
-  }, [chaveRotaAtual, conversaId, deveAbrirPei]);
+    setMostrarCriacao(iniciarForm);
+  }, [chaveRotaAtual, conversaId, deveAbrirPei, iniciarForm]);
 
   // regra: chat sem aluno nao existe. Antes da hidratacao os dados ainda estao
   // vazios, entao nada e decidido nesse meio-tempo
@@ -379,6 +407,7 @@ export default function ConteudoChat() {
       { id: idDoBot, texto: "", autor: "aluno", streaming: true },
     ]);
 
+    seguirConversa.current = true;
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -655,23 +684,7 @@ export default function ConteudoChat() {
         setUltimasOpcoes(opcoesRetornadas);
       }
 
-      if (respostaCompleta.trim()) {
-        const totalChars = respostaCompleta.length;
-        const passos = Math.min(24, Math.max(8, Math.ceil(totalChars / 35)));
-        const tamanhoPasso = Math.ceil(totalChars / passos);
-        for (let pos = tamanhoPasso; pos < totalChars; pos += tamanhoPasso) {
-          if (controller.signal.aborted) break;
-          const trecho = respostaCompleta.slice(0, pos);
-          setRascunho((prev) =>
-            prev.map((bolha) =>
-              bolha.id === idDoBot ? { ...bolha, texto: trecho, streaming: true } : bolha,
-            ),
-          );
-          mensagensEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-          await new Promise((resolve) => setTimeout(resolve, 18));
-        }
-      }
-
+      if (controller.signal.aborted) return;
       setRascunho((prev) =>
         prev.map((bolha) =>
           bolha.id === idDoBot
@@ -684,8 +697,20 @@ export default function ConteudoChat() {
             : bolha,
         ),
       );
-      mensagensEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      requestAnimationFrame(() => {
+        if (seguirConversa.current && !controller.signal.aborted) {
+          mensagensEndRef.current?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+            block: "end",
+          });
+        }
+      });
 
+      if (!querAdaptar && !listaAnexos.length && !anexosDaResposta?.length && !opcoesExtras && !pediuDocumento && !peiPendenteAnexos?.length) {
+        setRepetir({ id: idDoBot, texto: conteudo });
+      } else {
+        setRepetir(null);
+      }
       const chaveConv = idConvFinal ?? conversa?.id;
       if (chaveConv) {
         const agoraIso = new Date().toISOString();
@@ -737,9 +762,12 @@ export default function ConteudoChat() {
         titulo: ALERTAS.CHAT_IA_FALHOU.titulo,
         descricao: msgErro,
       });
+      return false as const;
     } finally {
-      setRascunho([]);
-      setIsThinking(false);
+      if (abortRef.current === controller) {
+        setRascunho([]);
+        setIsThinking(false);
+      }
     }
   };
 
@@ -752,6 +780,7 @@ export default function ConteudoChat() {
   // barra de escrita: fica sozinha no chat normal e entra dentro do painel de PEI
   const barra = (
     <ChatInput
+      key={alunoId + "|" + conversaId}
       placeholder={hasStarted ? "" : "Digite uma mensagem..."}
       disabled={isThinking}
       enviarLabel="Enviar mensagem"
@@ -802,13 +831,18 @@ export default function ConteudoChat() {
               {/* bolhas da conversa */}
               {hasStarted && (
                 <div
+                  onScroll={event => {
+                    const lista = event.currentTarget;
+                    seguirConversa.current = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 48;
+                  }}
                   className={`flex flex-col gap-4 overflow-y-auto pr-1 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                     mostrarPainel
                       ? "absolute left-0 right-0 top-0 z-10 w-full max-h-[55vh] opacity-0 translate-y-16 pointer-events-none"
                       : "relative flex-1 min-h-0 w-full opacity-100 translate-y-0"
                   }`}
                 >
-                  {bolhas.map((bolha) => {
+                  {bolhas.map((bolha, indice) => {
+                    const respostaIA = bolha.autor !== "professor";
                     const textoLimpo = bolha.texto.trim();
                     const ehPlaceholderAnexo =
                       bolha.autor === "aluno" &&
@@ -848,24 +882,24 @@ export default function ConteudoChat() {
                         className={`min-w-0 max-w-[94%] break-words rounded-t-[36px] px-5 py-4 sm:max-w-[80%] sm:px-6 ${
                           bolha.autor === "professor"
                             ? "rounded-bl-[36px] bg-sunken sm:max-w-[75%]"
-                            : "rounded-br-[36px] bg-surface-base"
+                            : "rounded-br-[36px] bg-surface-base sm:max-w-[min(80%,68ch)]"
                         }`}
                       >
                         {bolha.streaming && !bolha.texto && <Dots />}
-                        <div className="flex min-w-0 flex-col gap-3 text-sm sm:text-base leading-[1.65] sm:leading-[1.65]">
+                        <div className={`flex min-w-0 flex-col text-sm sm:text-base leading-[1.65] sm:leading-[1.65] ${respostaIA ? "gap-4" : "gap-3"}`}>
                           <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
                             components={{
                               p: ({ children }) => (
-                                <p className="whitespace-pre-line">{children}</p>
+                                <p className={respostaIA && isValidElement(children) && children.type !== 'a' ? "whitespace-pre-line -mb-2 last:mb-0" : "whitespace-pre-line"}>{children}</p>
                               ),
                               ul: ({ children }) => (
-                                <ul className="ml-5 flex list-disc flex-col gap-1 text-secondary">
+                                <ul className={respostaIA ? "ml-6 flex list-disc flex-col gap-3 text-primary" : "ml-5 flex list-disc flex-col gap-1 text-secondary"}>
                                   {children}
                                 </ul>
                               ),
                               ol: ({ children }) => (
-                                <ol className="ml-5 flex list-decimal flex-col gap-1 text-secondary">
+                                <ol className={respostaIA ? "ml-6 flex list-decimal flex-col gap-3 text-primary" : "ml-5 flex list-decimal flex-col gap-1 text-secondary"}>
                                   {children}
                                 </ol>
                               ),
@@ -885,7 +919,7 @@ export default function ConteudoChat() {
                               hr: () => <hr className="my-1 border-sunken" />,
                             }}
                           >
-                            {bolha.texto}
+                            {respostaIA ? formatarMensagemIA(bolha.texto) : bolha.texto}
                           </ReactMarkdown>
                           {bolha.anexos && bolha.anexos.length > 0 && (
                             <div className="mt-2 flex flex-wrap gap-2">
@@ -908,6 +942,24 @@ export default function ConteudoChat() {
                             </div>
                           )}
                         </div>
+                        {respostaIA && !bolha.streaming && textoLimpo && (
+                          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-secondary">
+                            <button type="button" className="flex min-h-8 items-center gap-2 hover:text-primary"
+                              onClick={() => void copiar(bolha.id, bolha.texto)}>
+                              <Copy size={15} aria-hidden />
+                              <span aria-live="polite">{copia.id === bolha.id ? copia.aviso : "Copiar"}</span>
+                            </button>
+                            {process.env.NEXT_PUBLIC_PREVIA_ROTINA === "1" && (conversaId || conversa?.id) && aluno && !bolha.anexos?.length && (
+                              <Estrela aluno={parseNumeroId(aluno.id)!} conversa={conversaId || conversa!.id} texto={bolha.texto} />
+                            )}
+                            {!isThinking && indice === bolhas.length - 1 && repetir?.id === bolha.id && (
+                              <button type="button" className="flex min-h-8 items-center gap-2 hover:text-primary"
+                                onClick={() => void handleSendMessage(repetir.texto)}>
+                                <RotateCw size={15} aria-hidden /> Gerar novamente
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                       )}
                     </div>
@@ -950,7 +1002,8 @@ export default function ConteudoChat() {
 
               {/* painel de criacao/importacao do PEI, com a barra dentro */}
               {mostrarPainel ? (
-                <Conteudopei 
+                <Conteudopei key={chaveRotaAtual}
+                  inicial={iniciarForm ? { disciplina: searchParams.get("disciplina")!, periodo: searchParams.get("bimestre")! } : undefined}
                   className="animate-[painel-entrar_700ms_cubic-bezier(0.16,1,0.3,1)]"
                   mostrarCriacao={mostrarCriacao}
                   aluno={aluno ?? null}

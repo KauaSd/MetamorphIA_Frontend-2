@@ -1,5 +1,7 @@
 "use client";
 
+import { useFiltro } from "@/components/app/state/useFiltro";
+import { chaveBusca } from "@/utils/busca";
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import FormVincularInstituicao from "@/components/app/forms/FormVincularInstituicao";
@@ -33,8 +35,8 @@ export default function ConteudoEscolas() {
   const [mostrarBoasVindasPro, setMostrarBoasVindasPro] = useState(
     () => typeof window !== "undefined" && sessionStorage.getItem("metamorphia:boasVindasPro") === "1",
   );
-  const [busca, setBusca] = useState("");
-  const [ordenacao, setOrdenacao] = useState("az");
+  const [busca, setBusca] = useFiltro("ConteudoEscolas", "busca", "");
+  const [ordenacao, setOrdenacao] = useFiltro("ConteudoEscolas", "ordenacao", "az");
   const [idEmEdicao, setIdEmEdicao] = useState<string | null>(null);
   const [idEmExclusao, setIdEmExclusao] = useState<string | null>(null);
   const { alerta, mostrar, limpar } = useAlerta();
@@ -101,9 +103,9 @@ export default function ConteudoEscolas() {
   }
 
   const escolasFiltradas = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const termo = chaveBusca(busca);
     const filtradas = termo
-      ? escolas.filter((escola) => escola.nome.toLowerCase().includes(termo))
+      ? escolas.filter((escola) => chaveBusca(escola.nome).includes(termo))
       : escolas;
 
     const descending = ordenacao === "za";

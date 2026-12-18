@@ -1,5 +1,9 @@
 "use client";
 
+import Pendencias from "./Pendencias";
+import Favoritos from "./Favoritos";
+import { useFiltro } from "@/components/app/state/useFiltro";
+import { chaveBusca } from "@/utils/busca";
 import { useMemo, useState } from "react";
 import HeaderPagAl from "@/components/app/alunos/HeaderPagAl";
 import BarraPesquisa from "@/components/common/Input";
@@ -14,8 +18,9 @@ import { ALERTAS } from "@/utils/alertas";
 
 export default function ConteudoAlunos(){
     const { turmas, alunos, escolas, podeGerenciarAlunos, recarregar, hydrated } = useData();
-    const [busca, setBusca] = useState("");
-    const [ordenacao, setOrdenacao] = useState("az");
+    const [janela, abrir] = useState("");
+    const [busca, setBusca] = useFiltro("ConteudoAlunos", "busca", "");
+    const [ordenacao, setOrdenacao] = useFiltro("ConteudoAlunos", "ordenacao", "az");
     const [idEmEdicao, setIdEmEdicao] = useState<string | null>(null);
     const [idEmExclusao, setIdEmExclusao] = useState<string | null>(null);
     const { alerta, mostrar, limpar } = useAlerta();
@@ -35,9 +40,9 @@ export default function ConteudoAlunos(){
     );
 
     const alunosFiltrados = useMemo(() => {
-        const termo = busca.trim().toLowerCase();
+        const termo = chaveBusca(busca);
         const filtrados = termo
-            ? alunos.filter((aluno) => aluno.nome.toLowerCase().includes(termo))
+            ? alunos.filter((aluno) => chaveBusca(aluno.nome).includes(termo))
             : alunos;
 
         // "recente" cai para a-z: o dado de atividade nao esta no modelo ainda
@@ -90,6 +95,12 @@ export default function ConteudoAlunos(){
         <div className="flex flex-col w-full min-h-screen items-center">
             <div className="flex flex-col w-full gap-4 sm:gap-5 mt-8 sm:mt-12 lg:mt-20">
                 <HeaderPagAl ordenacao={ordenacao} onOrdenacao={setOrdenacao} />
+                {process.env.NEXT_PUBLIC_PREVIA_ROTINA === "1" && <div className="flex flex-wrap gap-3 text-sm">
+                    <button className="rounded-full bg-surface-accent px-4 py-2 text-ink" onClick={() => abrir("pendencias")}>Pendências</button>
+                    {janela === "pendencias" && <Pendencias fechar={() => abrir("")} />}
+                    <button className="rounded-full bg-sunken px-4 py-2 text-primary" onClick={() => abrir("favoritos")}>Favoritos</button>
+                    {janela === "favoritos" && <Favoritos fechar={() => abrir("")} />}
+                </div>}
                 <BarraPesquisa
                     type="search"
                     placeholder="Procurar alunos..."

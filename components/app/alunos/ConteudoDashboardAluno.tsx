@@ -14,7 +14,7 @@ import {
 import { updateAluno, deleteAluno, type Resultado } from "@/utils/data/controller";
 import { ApiError } from "@/utils/data/apiRepository";
 import { repository } from "@/utils/data/dataRepository";
-import { apiDbFetch, baixarArquivoDeAnexo, getAuthToken, parseNumeroId } from "@/utils/apiClient";
+import { apiDbFetch, getAuthToken, parseNumeroId } from "@/utils/apiClient";
 import { baixarPeiAlunoPorFiltro, peiService } from "@/utils/pei/service";
 import { ALERTAS } from "@/utils/alertas";
 import Resumo from "@/components/app/alunos/Resumo";
@@ -199,17 +199,7 @@ export default function ConteudoDashboardAluno() {
         mostrar(ALERTAS.ALTERACAO_PEI);
         return;
       }
-      const gerado = await peiService.gerarPeiDocumento({
-        aluno,
-        componente: "Língua Portuguesa",
-        periodo: "1º Bimestre",
-        questions: [],
-        respostas: {},
-      });
-      if (gerado?.anexo) {
-        baixarArquivoDeAnexo(gerado.anexo);
-        mostrar(ALERTAS.ALTERACAO_PEI);
-      }
+      mostrar({ tom: "danger", titulo: "Nenhum PEI disponível", descricao: "Confira os documentos do aluno antes de baixar." });
     } catch (erro) {
       mostrar({
         tom: "danger",

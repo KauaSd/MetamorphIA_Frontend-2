@@ -25,7 +25,7 @@ function normalizarSlugMateria(nome: string): string {
   if (limpo.includes("historia")) return "historia";
   if (limpo.includes("geografia")) return "geografia";
   if (limpo.includes("ingles")) return "ingles";
-  if (limpo.includes("fisica")) return "ed_fisica";
+  if (/^(?:ed\.?|educacao)[ _-]+fisica$/.test(limpo)) return "ed_fisica";
   return limpo.replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "materia";
 }
 

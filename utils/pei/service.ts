@@ -184,7 +184,7 @@ export const peiService: PeiService = {
       disciplinas_pendentes?: string[];
     };
     const arquivoNome =
-      dados.arquivo_nome || `PEI_${aluno.nome.replace(/\s+/g, "_")}_${bimestre}Bim_2026.docx`;
+      dados.arquivo_nome || `PEI_${aluno.nome.replace(/\s+/g, "_")}_${bimestre}Bim_${new Date().getFullYear()}.docx`;
     const b64 = dados.documento_docx_base64;
     const anexo: AnexoMensagem | undefined = b64
       ? {
@@ -313,24 +313,12 @@ export const peiService: PeiService = {
 export async function baixarPeiAlunoPorFiltro(
   aluno: Aluno,
   opcoes?: { bimestre?: string; disciplina?: string },
+  versoes?: VersaoPei[],
 ): Promise<boolean> {
   const numId = parseNumeroId(aluno.id);
   if (numId === null) return false;
 
-  const respLista = await apiAiGatewayOrDirect(
-    `/AI/pei/aluno/${numId}`,
-    `/alunos/${numId}/pei`,
-  );
-  if (!respLista.ok) return false;
-
-  const lista = (await respLista.json()) as Array<{
-    pei_id: string;
-    arquivo_nome?: string | null;
-    bimestre?: string | number | null;
-    periodo?: string | null;
-    componente?: string | null;
-    disciplina?: string | null;
-  }>;
+  const lista = versoes ?? await listarVersoes(numId);
   if (!Array.isArray(lista) || lista.length === 0) return false;
 
   const bimNum = opcoes?.bimestre ? extrairBimestre(opcoes.bimestre) : null;
@@ -403,6 +391,9 @@ export async function baixarPeisTurmaZip(
 }
 
 export type VersaoPei = {
+  arquivo_nome?: string | null;
+  periodo?: string | null;
+  componente?: string | null;
   pei_id: string;
   data: string;
   disciplina?: string | null;

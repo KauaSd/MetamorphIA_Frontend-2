@@ -10,6 +10,7 @@ export interface ChatInputProps {
   placeholder?: string;
   disabled?: boolean;
   multiline?: boolean;
+  permitirAnexos?: boolean;
   validarPrivacidade?: boolean;
   maxAnexoBytes?: number;
   enviarLabel?: string;
@@ -27,6 +28,7 @@ export default function ChatInput({
   placeholder = "Digite uma mensagem...",
   disabled = false,
   multiline = false,
+  permitirAnexos = true,
   validarPrivacidade = false,
   maxAnexoBytes,
   enviarLabel = "Enviar mensagem",
@@ -165,7 +167,7 @@ export default function ChatInput({
         )}
       >
         <div className={`flex w-full justify-between ${multiline ? "items-end gap-2" : "items-center"}`}>
-          <div className="flex shrink-0 items-center gap-3">
+          {permitirAnexos && <div className="flex shrink-0 items-center gap-3">
             <input
               type="file"
               ref={fileInputRef}
@@ -184,7 +186,7 @@ export default function ChatInput({
             >
               <Paperclip size={22} color="var(--primary)" />
             </button>
-          </div>
+          </div>}
 
           <div className="h-full min-w-0 flex-1">
             {multiline ? (

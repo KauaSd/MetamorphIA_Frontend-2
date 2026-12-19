@@ -174,8 +174,8 @@ function ConteudopeiConteudo({
         try {
             const salvo = await salvarAgora()
             if (trabalho && !trabalho.ativo()) return
-            if (trabalho && !salvo) {
-                trabalho.terminar("erro")
+            if (!salvo) {
+                trabalho?.terminar("erro")
                 setErroGeracao("Não foi possível salvar. Confira a conexão e tente novamente.")
                 return
             }
@@ -335,7 +335,7 @@ function ConteudopeiConteudo({
                             {erro && <p role="alert" className="text-sm text-primary">{erro}</p>}
                             <div className="pt-1">
                                 <ChatInput
-                                    validarPrivacidade
+                                    validarPrivacidade permitirAnexos={false}
                                     multiline
                                     placeholder="Digite sua resposta aqui"
                                     enviarLabel="Enviar resposta"
@@ -358,7 +358,7 @@ function ConteudopeiConteudo({
                     <GuidedQuestionsScreen
                         chatInput={
                             <ChatInput
-                                validarPrivacidade
+                                validarPrivacidade permitirAnexos={false}
                                 placeholder="Se preferir, digite a resposta abaixo"
                                 enviarLabel="Confirmar resposta"
                                 disabled={status === "carregando"}

@@ -15,7 +15,7 @@ import { updateAluno, deleteAluno, type Resultado } from "@/utils/data/controlle
 import { ApiError } from "@/utils/data/apiRepository";
 import { repository } from "@/utils/data/dataRepository";
 import { apiDbFetch, getAuthToken, parseNumeroId } from "@/utils/apiClient";
-import { baixarPeiAlunoPorFiltro, peiService } from "@/utils/pei/service";
+import { baixarPeiAlunoPorFiltro, listarVersoes, peiService } from "@/utils/pei/service";
 import { ALERTAS } from "@/utils/alertas";
 import Resumo from "@/components/app/alunos/Resumo";
 import Toast, { useAlerta } from "@/components/common/Toast";
@@ -160,6 +160,8 @@ export default function ConteudoDashboardAluno() {
           descricao: `Não foi encontrado documento para ${disciplina}.`,
         });
       }
+    } catch {
+      mostrar({tom: "danger", titulo: "Falha no download", descricao: `Tente baixar o PEI de ${disciplina} novamente.`});
     } finally {
       setBaixandoPei(false);
     }
@@ -177,14 +179,23 @@ export default function ConteudoDashboardAluno() {
     }
     setBaixandoPei(true);
     try {
-      let baixouAlgum = false;
-      for (const disc of concluidas) {
-        const ok = await baixarPeiAlunoPorFiltro(aluno, { disciplina: disc });
-        if (ok) baixouAlgum = true;
+      const id = parseNumeroId(aluno.id);
+      if (id === null) throw new Error();
+      const lista = await listarVersoes(id);
+      const iniciados: string[] = [];
+      const falhas: string[] = [];
+      for (const disciplina of new Set(concluidas)) {
+        const ok = await baixarPeiAlunoPorFiltro(aluno, { disciplina }, lista).catch(() => false);
+        (ok ? iniciados : falhas).push(disciplina);
       }
-      if (baixouAlgum) {
-        mostrar(ALERTAS.ALTERACAO_PEI);
-      }
+      const resumo = iniciados.length ? `Downloads iniciados para ${iniciados.join(", ")}.` : "";
+      mostrar({
+        tom: falhas.length ? "danger" : "success",
+        titulo: falhas.length ? "Falha no download" : "Downloads iniciados",
+        descricao: falhas.length ? `${resumo} Falha em ${falhas.join(", ")}.`.trim() : resumo,
+      });
+    } catch {
+      mostrar({tom: "danger", titulo: "Falha no download", descricao: "Não foi possível consultar os documentos."});
     } finally {
       setBaixandoPei(false);
     }

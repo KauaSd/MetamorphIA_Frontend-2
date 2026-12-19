@@ -710,3 +710,118 @@ testePrevia("Rotina distingue PEI em andamento e observação feita",async t=>{
  assert.equal(new URL(page.url()).searchParams.get("disciplina"),"matematica");
  await page.getByRole("button",{name:"Avancar",exact:true}).waitFor();
 });
+
+async function perguntasTeste(t){
+ const page=await painel(t);
+ await page.route("**/Alunos/7/rascunho-pei?*",r=>r.fulfill({json:{versao:1,conteudo:{questions:[{id:"q",order:1,text:"Como conta?",options:[],selectionMode:"single",hasNext:false}],respostas:{q:{questionId:"q",freeText:"Usa blocos",selectedOptionIds:[]}},currentIndex:0}}}));
+ await abrirPei(page);
+ await page.getByText("Como conta?",{exact:true}).waitFor();
+ return page;
+}
+test("Correção clipe só aparece quando o envio aceita anexos",async t=>{
+ const page=await perguntasTeste(t);
+ assert.equal(await page.getByRole("button",{name:"Anexar arquivo ou imagem"}).count(),0);
+ await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+ await page.getByRole("button",{name:"Anexar arquivo ou imagem"}).waitFor();
+});
+
+test("Correção download parcial identifica as disciplinas sem arquivo",async t=>{
+ const page=await painel(t,{peis_por_disciplina:{total:2,concluidos:2,todos_concluidos:true,disciplinas:[{disciplina:"Matemática",status:"concluido"},{disciplina:"Ciências",status:"concluido"}]}});
+ let listas=0;
+ await page.route("**/{AI/pei/aluno/7,alunos/7/pei}",r=>{listas++;return r.fulfill({json:[{pei_id:"mat",disciplina:"Matemática"},{pei_id:"cie",disciplina:"Ciências"}]})});
+ await page.route("**/*/docx",r=>r.fulfill({status:r.request().url().includes("/cie/")?404:200,body:"teste"}));
+ await page.getByRole("button",{name:"PEI",exact:true}).first().click();
+ await page.getByText("Baixar",{exact:true}).first().click();
+ await page.getByRole("menuitem",{name:"Baixar tudo"}).click();
+ await page.getByText("Downloads iniciados para Matemática. Falha em Ciências.").waitFor({timeout:2600});
+ assert.equal(listas,1);
+});
+
+test("Correção Atividade ordena alunos e turmas pelo registro mais recente",async t=>{
+ const page=await painel(t);
+ await page.route("**/Alunos",r=>r.fulfill({json:[{id_aluno:7,id_turma:1,nome_aluno:"Ana QA",ultima_atividade:"2026-02-04T08:00:00Z"},{id_aluno:8,id_turma:2,nome_aluno:"Zeca QA",ultima_atividade:"2026-02-04T10:10:00Z"}]}));
+ await page.route("**/turma",r=>r.fulfill({json:[{id_turma:1,nome_turma:"A",id_escola:1},{id_turma:2,nome_turma:"Z",id_escola:1}]}));
+ for(const [lista,destino,id] of [["alunos","Aluno","8"],["turmas","Turma","2"]]){
+   await page.goto(origin+"/"+lista);
+   await page.getByText("A-Z",{exact:true}).first().click();
+   await page.getByText("Atividade",{exact:true}).first().click();
+   const links=await page.locator('a[href*="/dashboard'+destino+'?id="]').evaluateAll(ns=>ns.slice(-2).map(n=>n.getAttribute("href")));
+   assert.equal(links[0],"/dashboard"+destino+"?id="+id);
+ }
+});
+
+test("Correção Física e Educação Física usam roteiros diferentes",async t=>{
+ const page=await painel(t);
+ await page.route("**/turma",r=>r.fulfill({json:[{id_turma:1,nome_turma:"A",id_escola:1,disciplinas:["Física","Educação Física"]}]}));
+ const req=page.waitForRequest(r=>r.url().includes("rascunho-pei"));
+ await abrirPei(page);
+ assert.equal(new URL((await req).url()).searchParams.get("disciplina"),"fisica");
+});
+
+test("Correção navegação imediata aguarda a resposta do PEI",async t=>{
+ const page=await perguntasTeste(t);
+ let ultimo="";
+ await page.route("**/Alunos/7/rascunho-pei?*",async r=>{
+   if (r.request().method()==="PUT") ultimo=r.request().postDataJSON().conteudo.respostas.q.freeText;
+   await r.fulfill({json:{versao:2}});
+ });
+ await page.getByRole("textbox").last().fill("Consegue contar sozinho.");
+ await page.locator('a[href="/alunos"]').first().evaluate(el=>el.click());
+ await page.waitForURL("**/alunos");
+ assert.equal(ultimo,"Consegue contar sozinho.");
+});
+
+test("Meta do bimestre pede confirmação sem pré-seleção e aceita pular no celular",async t=>{
+ const page=await painel(t);
+ const opcoes=["Atingida com apoio visual ou tátil","Atingida sem apoio","Ainda em progresso"];
+ const mensagens=[];
+ await page.route("**/{AI/chat/aluno/7,alunos/7/chat}",r=>{
+  const texto=r.request().postDataJSON().mensagem;
+  mensagens.push(texto);
+  const pergunta=texto.startsWith("Ele já");
+  return r.fulfill({json:{conversa_id:"teste",resposta:pergunta?"Que bom!":"Entendi.",
+   pergunta_meta:pergunta?{titulo:"Realizar subtrações simples com apoio visual/tátil",pergunta:"Como ele realizou as subtrações simples?",opcoes}:null}});
+ });
+ await page.route("**/conversas/recentes**",r=>r.fulfill({json:[{conversa_id:"teste",id_aluno:7,titulo:"Matemática"}]}));
+ await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+ const enviar=async texto=>{
+   await page.getByRole("textbox").last().fill(texto);
+   await page.getByRole("button",{name:"Enviar mensagem"}).click();
+ };
+ for(const acao of ["confirmar","pular","digitar"]){
+   await enviar("Ele já consegue realizar subtrações simples");
+   const box=page.getByRole("group",{name:"Metas do bimestre"});
+   await box.waitFor();
+   const confirma=box.getByRole("button",{name:"Confirmar"});
+   assert.ok(await confirma.isDisabled());
+   const numero=box.getByText("1",{exact:true});
+   assert.ok(await numero.evaluate(el=>el.offsetWidth===el.offsetHeight && parseFloat(getComputedStyle(el).borderTopLeftRadius)>=el.offsetWidth/2));
+   if(acao==="confirmar"){
+     await box.getByText(opcoes[0]).click();
+     await confirma.click();
+   }else if(acao==="pular"){
+     await page.setViewportSize({width:390,height:844});
+     assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth));
+     await box.getByText("Pular").click();
+   }else {
+     await page.waitForTimeout(800);
+     const enviarTexto=page.getByRole("button",{name:"Enviar mensagem"});
+     assert.ok(await enviarTexto.evaluate(el=>{
+       const r=el.getBoundingClientRect();
+       return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+     }),"Enviar precisa ficar acessível no celular");
+     assert.ok(await enviarTexto.evaluate(el=>{
+       const r=el.getBoundingClientRect();
+       return [...document.querySelectorAll("[aria-label]")].every(other=>{
+         if(getComputedStyle(other).position!=="fixed") return true;
+         const b=other.getBoundingClientRect();
+         return b.bottom<=r.top||b.top>=r.bottom||b.left>=r.right||b.right<=r.left;
+       });
+     }),"O botão de enviar deve ficar visível");
+     await enviar("Ele fez sozinho.");
+   }
+   await box.waitFor({state:"hidden"});
+   await page.getByText("Entendi.",{exact:true}).last().waitFor();
+ }
+ assert.deepEqual(mensagens.filter((_,i)=>i%2),[opcoes[0],"Pular","Ele fez sozinho."]);
+});

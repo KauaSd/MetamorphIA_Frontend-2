@@ -803,6 +803,7 @@ export const apiRepository: DataRepository = {
       idade_aluno?: number | null;
       neurodiv_aluno?: string | null;
       id_turma: number;
+      ultima_atividade?: string | null;
       desc_aluno?: string | null;
     }>;
     if (!Array.isArray(dados)) return [];
@@ -813,6 +814,7 @@ export const apiRepository: DataRepository = {
       neuro: splitNeuro(a.neurodiv_aluno),
       turmaId: String(a.id_turma),
       descricao: a.desc_aluno ?? undefined,
+      ultimaAtividade: Date.parse(a.ultima_atividade ?? "") || 0,
     }));
   },
 

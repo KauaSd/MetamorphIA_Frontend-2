@@ -45,7 +45,11 @@ export default function ConteudoAlunos(){
             ? alunos.filter((aluno) => chaveBusca(aluno.nome).includes(termo))
             : alunos;
 
-        // "recente" cai para a-z: o dado de atividade nao esta no modelo ainda
+        if (ordenacao === "recente") {
+            return filtrados.toSorted((a, b) =>
+                (b.ultimaAtividade ?? 0) - (a.ultimaAtividade ?? 0) || a.nome.localeCompare(b.nome, "pt-BR")
+            );
+        }
         const descending = ordenacao === "za";
         return filtrados.toSorted((a, b) =>
             descending ? b.nome.localeCompare(a.nome, "pt-BR") : a.nome.localeCompare(b.nome, "pt-BR")

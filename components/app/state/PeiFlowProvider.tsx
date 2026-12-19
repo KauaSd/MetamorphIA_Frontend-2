@@ -9,6 +9,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { useRouter } from "next/navigation";
 import type { Aluno } from "@/utils/data/types";
 import {
   respostaVazia,
@@ -81,6 +82,7 @@ export function PeiFlowProvider({
   const [conhecimentoRespondido, setConhecimentoRespondido] = useState(false);
   const [descricaoConhecimento, setDescricaoConhecimento] = useState("");
 
+  const router = useRouter();
   const rascunho = useRef<Awaited<ReturnType<typeof abrirRascunho>> | null>(null);
   const salvarAgora = useCallback(async () => {
     if (!rascunho.current) return false;
@@ -88,22 +90,56 @@ export function PeiFlowProvider({
   }, [questions, respostas, currentIndex]);
   const concluir = useCallback(async () => rascunho.current?.concluir() ?? true, []);
 
+  const pendente = useRef<null | (() => Promise<boolean>)>(null);
+  useEffect(() => () => {
+    // Voltar/avançar no navegador e rotas programáticas não passam pelo clique no menu.
+    void pendente.current?.();
+  }, []);
+
   useEffect(() => {
-    if (passo !== "questoes" || !Object.keys(respostas).length) return;
+    const sessao = rascunho.current;
+    if (passo !== "questoes" || !sessao || !Object.keys(respostas).length) {
+      pendente.current = null;
+      return;
+    }
+    const gravar = () => sessao.salvar({ questions, respostas, currentIndex });
+    pendente.current = gravar;
+    let navegando = false;
     const avisar = (event: BeforeUnloadEvent) => {
+      if (!pendente.current) return;
       event.preventDefault();
       event.returnValue = true;
     };
+    const salvar = async () => {
+      const ok = await gravar();
+      if (pendente.current !== gravar) return false;
+      if (ok) pendente.current = null;
+      setErro(ok ? null : "Não foi possível salvar. Confira a conexão e tente novamente.");
+      return ok;
+    };
+    const navegar = async (event: MouseEvent) => {
+      if (!pendente.current || event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!(link instanceof HTMLAnchorElement) || link.target || link.hasAttribute("download") ||
+          link.origin !== location.origin || link.href === location.href) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (navegando) return;
+      navegando = true;
+      clearTimeout(timer);
+      if (await salvar()) router.push(link.pathname + link.search + link.hash);
+      navegando = false;
+    };
+    const timer = setTimeout(() => void salvar(), 550);
+    document.addEventListener("click", navegar, true);
     window.addEventListener("beforeunload", avisar);
-    const timer = setTimeout(async () => {
-      if (await salvarAgora() && !Object.values(respostas).some(r => r.attachments?.length))
-        window.removeEventListener("beforeunload", avisar);
-    }, 550);
     return () => {
       clearTimeout(timer);
+      document.removeEventListener("click", navegar, true);
       window.removeEventListener("beforeunload", avisar);
     };
-  }, [passo, respostas, salvarAgora]);
+  }, [passo, respostas, questions, currentIndex, router]);
 
   const carregarPerguntas = useCallback(
     async (descricaoOverride?: string) => {

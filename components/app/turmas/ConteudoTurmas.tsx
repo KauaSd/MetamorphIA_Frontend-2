@@ -17,6 +17,7 @@ import { ALERTAS } from "@/utils/alertas";
 export default function ConteudoTurmas() {
   const { turmas, alunos, escolas, ehAdminRede, podeGerenciarTurmas, recarregar, hydrated } = useData();
   const [mostrarForm, setMostrarForm] = useState(false);
+  const [ordenacao, setOrdenacao] = useFiltro("ConteudoTurmas", "ordenacao", "az");
   const [busca, setBusca] = useFiltro("ConteudoTurmas", "busca", "");
   const [idEmEdicao, setIdEmEdicao] = useState<string | null>(null);
   const [idEmExclusao, setIdEmExclusao] = useState<string | null>(null);
@@ -84,9 +85,17 @@ export default function ConteudoTurmas() {
 
   const turmasFiltradas = useMemo(() => {
     const termo = chaveBusca(busca);
-    if (!termo) return turmas;
-    return turmas.filter((turma) => chaveBusca(turma.nome).includes(termo));
-  }, [turmas, busca]);
+    const lista = termo ? turmas.filter(t => chaveBusca(t.nome).includes(termo)) : turmas;
+    const datas = new Map<string, number>();
+    if (ordenacao === "recente") {
+      for (const aluno of alunos) {
+        datas.set(aluno.turmaId, Math.max(datas.get(aluno.turmaId) ?? 0, aluno.ultimaAtividade ?? 0));
+      }
+    }
+    return lista.toSorted((a, b) =>
+      (datas.get(b.id) ?? 0) - (datas.get(a.id) ?? 0) || a.nome.localeCompare(b.nome, "pt-BR")
+    );
+  }, [turmas, busca, ordenacao, alunos]);
 
   const temTurma = turmas.length > 0;
   const temResultado = turmasFiltradas.length > 0;
@@ -99,7 +108,7 @@ export default function ConteudoTurmas() {
   return (
     <div className="flex flex-col w-full min-h-screen items-center">
       <div className="flex flex-col w-full gap-4 sm:gap-5 mt-8 sm:mt-12 lg:mt-20">
-        <HeaderPag
+        <HeaderPag ordenacao={ordenacao} onOrdenacao={setOrdenacao}
           onCriarTurma={podeCriarTurma ? () => setMostrarForm(true) : undefined}
           podeCriar={podeCriarTurma}
         />

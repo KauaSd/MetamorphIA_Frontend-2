@@ -8,7 +8,7 @@ type Conteudo = {
 };
 
 export async function abrirRascunho(id: number, disciplina: string, bimestre: string) {
-  const url = `/Alunos/${id}/rascunho-pei?${new URLSearchParams({ disciplina, bimestre })}`;
+  const url = `/Alunos/${id}/rascunho-pei?${new URLSearchParams({ disciplina, bimestre, ano: String(new Date().getFullYear()) })}`;
   const resp = await apiDbFetch(url, { cache: "no-store" });
   if (!resp.ok) throw new Error("Não foi possível consultar o rascunho. Tente novamente.");
   const registro: { versao: number; conteudo: Conteudo } | null = await resp.json();

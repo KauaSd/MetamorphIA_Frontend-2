@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isValidElement } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import PerguntaMeta, { type ConsultaMeta } from "./PerguntaMeta";
 import { Estrela } from "../alunos/Favoritos";
 import { Copy, FileText, RotateCw } from "lucide-react";
 
@@ -109,6 +110,7 @@ export default function ConteudoChat() {
   const [rascunho, setRascunho] = useState<Bolha[]>([]);
   const [mensagensLazy, setMensagensLazy] = useState<Record<string, Mensagem[]>>({});
   const [ultimasOpcoes, setUltimasOpcoes] = useState<OpcaoAdaptacao[]>([]);
+  const [consultaMeta, setConsultaMeta] = useState<ConsultaMeta | null>(null);
   const [isThinking, setIsThinking] = useState(false);
   const [mostrarPainel, setMostrarPainel] = useState(deveAbrirPei);
   const iniciarForm = deveAbrirPei && searchParams.has("disciplina") && searchParams.has("bimestre");
@@ -145,6 +147,7 @@ export default function ConteudoChat() {
     transicionandoIdRef.current = null;
 
     abortRef.current?.abort();
+    setConsultaMeta(null);
     setRepetir(null);
     setRascunho([]);
     setUltimasOpcoes([]);
@@ -408,6 +411,7 @@ export default function ConteudoChat() {
     ]);
 
     seguirConversa.current = true;
+    let perguntaRecebida: ConsultaMeta | null = null;
     const controller = new AbortController();
     abortRef.current = controller;
 
@@ -480,6 +484,7 @@ export default function ConteudoChat() {
               documento_pdf_base64?: string;
               download_url?: string | null;
               download_url_persistente?: string | null;
+              pergunta_meta?: ConsultaMeta | null;
               opcoes_adaptacao?: OpcaoAdaptacao[] | null;
             };
             let idConvApi = (
@@ -539,6 +544,7 @@ export default function ConteudoChat() {
               );
             }
             respostaCompleta = dados.resposta ?? "";
+            if (dados.pergunta_meta?.opcoes?.length) perguntaRecebida = dados.pergunta_meta;
             if (Array.isArray(dados.opcoes_adaptacao) && dados.opcoes_adaptacao.length > 0) {
               opcoesRetornadas = dados.opcoes_adaptacao;
             }
@@ -706,7 +712,8 @@ export default function ConteudoChat() {
         }
       });
 
-      if (!querAdaptar && !listaAnexos.length && !anexosDaResposta?.length && !opcoesExtras && !pediuDocumento && !peiPendenteAnexos?.length) {
+      setConsultaMeta(perguntaRecebida);
+      if (!consultaMeta && !perguntaRecebida && !querAdaptar && !listaAnexos.length && !anexosDaResposta?.length && !opcoesExtras && !pediuDocumento && !peiPendenteAnexos?.length) {
         setRepetir({ id: idDoBot, texto: conteudo });
       } else {
         setRepetir(null);
@@ -819,7 +826,7 @@ export default function ConteudoChat() {
               mostrarPainel
                 ? "inset-x-0 top-8 sm:top-12 bottom-0 flex flex-col"
                 : hasStarted
-                  ? "inset-0 flex flex-col pt-3"
+                  ? "inset-0 flex flex-col pt-3 pb-20 lg:pb-0"
                   : "top-[52%] -translate-y-1/2 opacity-100"
             }`}
           >
@@ -919,7 +926,11 @@ export default function ConteudoChat() {
                               hr: () => <hr className="my-1 border-sunken" />,
                             }}
                           >
-                            {respostaIA ? formatarMensagemIA(bolha.texto) : bolha.texto}
+                            {respostaIA ? formatarMensagemIA(
+                              consultaMeta && indice === bolhas.length - 1 && bolha.texto.endsWith(consultaMeta.pergunta)
+                                ? bolha.texto.slice(0, -consultaMeta.pergunta.length).trimEnd()
+                                : bolha.texto
+                            ) : bolha.texto}
                           </ReactMarkdown>
                           {bolha.anexos && bolha.anexos.length > 0 && (
                             <div className="mt-2 flex flex-wrap gap-2">
@@ -1000,6 +1011,9 @@ export default function ConteudoChat() {
                 </div>
               )}
 
+              {consultaMeta && !mostrarPainel && !isThinking && (
+                <PerguntaMeta consulta={consultaMeta} responder={(texto) => void handleSendMessage(texto)} />
+              )}
               {/* painel de criacao/importacao do PEI, com a barra dentro */}
               {mostrarPainel ? (
                 <Conteudopei key={chaveRotaAtual}

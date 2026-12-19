@@ -20,6 +20,7 @@ export interface Turma {
 }
 
 export interface Aluno {
+  ultimaAtividade?: number;
   id: string;
   nome: string;
   idade: number | null;

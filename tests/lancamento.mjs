@@ -825,3 +825,76 @@ test("Meta do bimestre pede confirmação sem pré-seleção e aceita pular no c
  }
  assert.deepEqual(mensagens.filter((_,i)=>i%2),[opcoes[0],"Pular","Ele fez sozinho."]);
 });
+
+for(const gesto of ["clique","Escape"]){
+ test("Interromper por "+gesto+" recupera o envio e permite uma nova pergunta",async t=>{
+  const page=await painel(t);
+  if(gesto==="Escape") await page.setViewportSize({width:390,height:844});
+  let liberar;
+  const espera=new Promise(resolve=>liberar=resolve);
+  let chamadas=0;
+  await page.route("**/conversas/recentes**",r=>r.fulfill({json:[{conversa_id:"teste",id_aluno:7,titulo:"Contagem"}]}));
+  await page.route("**/{AI/chat/aluno/7,alunos/7/chat,AI/chat/aluno/7/adaptar-atividade,alunos/7/adaptar-atividade}",async r=>{
+   const primeira=++chamadas===1;
+   if(primeira) await espera;
+   await r.fulfill({json:{conversa_id:"teste",resposta:primeira?"Resposta cancelada":"Resposta seguinte"}});
+  });
+  await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+  const campo=page.getByRole("textbox").last();
+  const enviar=page.getByRole("button",{name:"Enviar mensagem"});
+  const parar=page.getByRole("button",{name:"Interromper resposta"});
+  const pergunta="Como trabalhar contagem?";
+  await campo.fill(pergunta);
+  if(gesto==="Escape"){
+   await page.locator('input[type=file]').last().setInputFiles({name:"fichas.txt",mimeType:"text/plain",buffer:Buffer.from("Cinco fichas.")});
+   await page.getByText("fichas.txt",{exact:true}).first().waitFor();
+  }
+  try {
+   const inicio=page.waitForRequest(r=>r.method()==="POST" && (r.url().includes("/7/")||r.url().endsWith("/aluno/7")));
+   await enviar.click();
+   await inicio;
+   await parar.waitFor({timeout:2500});
+   if(gesto==="Escape") await page.keyboard.press("Escape");
+   else await parar.click();
+   await enviar.waitFor();
+   await page.waitForFunction(el=>el.value==="Como trabalhar contagem?",await campo.elementHandle());
+   if(gesto==="Escape") await page.getByText("fichas.txt",{exact:true}).first().waitFor();
+   await campo.fill("Como contar com fichas?");
+   await enviar.click();
+   await page.getByText("Resposta seguinte",{exact:true}).waitFor();
+  }finally{liberar()}
+  assert.equal(await page.getByText("Resposta cancelada",{exact:true}).count(),0);
+  assert.equal(chamadas,2);
+ });
+}
+
+test("Mobile mantém a saudação e o cartão do aluno entre os controles", async t => {
+  const page = await painel(t);
+  await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+  const aluno = page.getByText("Estudante QA", {exact:true}).locator("xpath=../parent::div");
+  const saudacao = page.getByText(/Bom dia, Prof/);
+  await saudacao.waitFor(); await aluno.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 360, 390, 430, 640]) {
+    await page.setViewportSize({width, height:760});
+    const card = await aluno.boundingBox();
+    assert.ok(card.x >= 68 && card.x + card.width <= width - 68, JSON.stringify(card));
+    const texto = await saudacao.boundingBox();
+    assert.ok(texto.x >= 0 && texto.x + texto.width <= width);
+  }
+});
+
+test("Mobile mantém Cadastro e Login dentro do cabeçalho", async t => {
+  const page = await pagina(t);
+  await page.goto(origin+"/");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({width, height:760});
+    const header = page.locator("header");
+    const barra = await header.boundingBox();
+    for (const label of ["Cadastro","Login"]) {
+      const botao = await header.getByText(label,{exact:true}).boundingBox();
+      assert.ok(botao.x >= barra.x && botao.x + botao.width <= barra.x + barra.width);
+    }
+  }
+});

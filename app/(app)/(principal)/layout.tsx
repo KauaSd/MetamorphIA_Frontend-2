@@ -127,6 +127,7 @@ function StatusPlanoContextual({
   return (
     <StatusPlano
       tipo={tipoPlano}
+      className="max-md:top-4 max-md:right-4 max-md:bottom-auto max-md:size-11 max-md:[&_svg]:size-6"
       onClick={podeAlternarModoProfessor ? onAlternarModo : undefined}
       disabled={alternandoModo}
       title={

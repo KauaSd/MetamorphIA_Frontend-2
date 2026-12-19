@@ -15,14 +15,14 @@ export default function ChatTgAluno({ nome, neuro, peiAtivo = true }: ChatTgAlun
       className="
           flex
           items-center
-          gap-3
+          gap-2
           sm:gap-5
-          w-[84vw]
+          w-[calc(100vw-144px)] max-md:self-center
           sm:w-80
           max-w-86
-          h-16
+          h-12
           sm:h-20
-          px-3
+          px-1
           sm:px-4
           bg-surface-base
           rounded-[70px]
@@ -34,8 +34,8 @@ export default function ChatTgAluno({ nome, neuro, peiAtivo = true }: ChatTgAlun
           flex
           items-center
           justify-center
-          w-14
-          h-14
+          w-10
+          h-10
           sm:w-17.5
           sm:h-17.5
           shrink-0
@@ -50,18 +50,18 @@ export default function ChatTgAluno({ nome, neuro, peiAtivo = true }: ChatTgAlun
       <div className="flex flex-col flex-1 min-w-0 gap-1">
         <p className="font-bold text-sm sm:text-base text-primary truncate">{nome}</p>
 
-        <div className="flex items-center gap-5 min-w-0">
-          <p className="font-bold text-sm text-secondary shrink-0">{neuro}</p>
+        <div className="flex items-center gap-1 sm:gap-5 min-w-0 max-sm:[&_p]:text-xs">
+          <p className="font-bold text-sm text-secondary max-sm:truncate sm:shrink-0">{neuro}</p>
 
           {peiAtivo ? (
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 max-sm:min-w-17 flex-1">
               <div
                 className="
                   flex
                   items-center
                   justify-center
                   w-full
-                  max-w-27
+                  max-sm:min-w-17 max-w-27
                   h-6
                   rounded-full
                   bg-surface-warning

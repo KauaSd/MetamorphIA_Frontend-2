@@ -27,31 +27,31 @@ export default function RootLayout({
     <div data-theme="light" className="relative isolate font-(family-name:--font-poppins) min-h-screen flex flex-col overflow-x-hidden px-5 sm:px-10 md:px-16 lg:px-23 pt-5 sm:pt-7 md:pt-10 bg-surface-base text-primary">
       {/* header com logo e botoes de cadastro e login */}
       <header className="flex w-full min-h-11 sm:min-h-14 bg-surface-inverse rounded-[70px]">
-        <div className="flex justify-between w-full px-5 sm:px-8 md:px-12 lg:px-15 items-center">
+        <div className="flex justify-between w-full pl-3 pr-2 py-1.5 sm:py-0 sm:px-8 md:px-12 lg:px-15 items-center">
           <Link href="/">
-            <div className="flex gap-2 items-center justify-center min-w-0 cursor-pointer">
+            <div className="flex gap-1 sm:gap-2 items-center justify-center min-w-0 cursor-pointer">
               <img
                 src={Logo.src}
                 alt=""
-                className="w-7 sm:w-9 lg:w-11 select-none shrink-0"
+                className="w-[22px] sm:w-9 lg:w-11 select-none shrink-0"
               />
 
-              <p className="text-xl sm:text-2xl lg:text-[2rem] font-(family-name:--font-text-me-one) text-inverse select-none truncate">
+              <p className="text-[clamp(16px,5vw,20px)] sm:text-2xl lg:text-[2rem] font-(family-name:--font-text-me-one) text-inverse select-none truncate">
                 MetamorphIA
               </p>
             </div>
           </Link>
-          <div className="flex items-center justify-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center justify-center gap-1 sm:gap-3 shrink-0">
             <ButtonLink
               href="../auth/cadastro"
-              className="font-(family-name:--font-text-me-one) py-1! text-primary bg-surface-base hover:bg-surface-base-hover text-base! sm:text-lg lg:text-xl w-auto"
+              className="font-(family-name:--font-text-me-one) max-sm:px-2.5! max-sm:min-h-9 py-1! text-primary bg-surface-base hover:bg-surface-base-hover text-base! sm:text-lg lg:text-xl w-auto"
             >
               Cadastro
             </ButtonLink>
 
             <ButtonLink
               href="../auth/login"
-              className="font-(family-name:--font-text-me-one) py-1! text-base! sm:text-lg lg:text-xl w-auto"
+              className="font-(family-name:--font-text-me-one) max-sm:px-2.5! max-sm:min-h-9 py-1! text-base! sm:text-lg lg:text-xl w-auto"
             >
               Login
             </ButtonLink>
@@ -77,7 +77,7 @@ export default function RootLayout({
       <img
         src={fitacolorida.src}
         alt=""
-        className="absolute -z-10 left-0 scale-110 origin-top top-125 w-[20000px] pointer-events-none select-none"
+        className="hidden sm:block absolute -z-10 left-0 scale-110 origin-top top-125 w-[20000px] pointer-events-none select-none"
         aria-hidden="true"
       />
 

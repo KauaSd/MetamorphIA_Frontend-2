@@ -130,6 +130,22 @@ export default function ConteudoChat() {
   }
 
   const abortRef = useRef<AbortController | null>(null);
+  const podeInterromper = isThinking && rascunho.some(m => m.streaming);
+  function interromper() {
+    abortRef.current?.abort("interromper");
+  }
+  useEffect(() => {
+    if (!podeInterromper) return;
+    function atalhos(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing
+          || document.querySelector("dialog[open], [aria-modal=true]")) return;
+      event.preventDefault();
+      interromper();
+    }
+    document.addEventListener("keydown", atalhos);
+    return () => document.removeEventListener("keydown", atalhos);
+  }, [podeInterromper]);
+
   const transicionandoIdRef = useRef<string | null>(null);
   const seguirConversa = useRef(true);
   const mensagensEndRef = useRef<HTMLDivElement | null>(null);
@@ -147,6 +163,7 @@ export default function ConteudoChat() {
     transicionandoIdRef.current = null;
 
     abortRef.current?.abort();
+    abortRef.current = null;
     setConsultaMeta(null);
     setRepetir(null);
     setRascunho([]);
@@ -461,6 +478,7 @@ export default function ConteudoChat() {
           signal: controller.signal,
         });
 
+        controller.signal.throwIfAborted();
         if (!respApi.ok) {
           let detalheErro = `Erro ${respApi.status} ao enviar mensagem.`;
           try {
@@ -487,6 +505,7 @@ export default function ConteudoChat() {
               pergunta_meta?: ConsultaMeta | null;
               opcoes_adaptacao?: OpcaoAdaptacao[] | null;
             };
+            controller.signal.throwIfAborted();
             let idConvApi = (
               dados.conversa_id ??
               dados.id_conversa ??
@@ -496,6 +515,7 @@ export default function ConteudoChat() {
               try {
                 const respRec = await apiDbFetch(
                   "/conversas/recentes?ordenar_por=data&ordem=desc&limit=5",
+                  { signal: controller.signal },
                 );
                 if (respRec.ok) {
                   const recentes = (await respRec.json()) as Array<{
@@ -515,6 +535,7 @@ export default function ConteudoChat() {
                 }
               } catch {}
             }
+            controller.signal.throwIfAborted();
             if (idConvApi && idConvApi !== idConvAtual) {
               if (idConvAtual) {
                 substituirIdConversaEmMemoria(idConvAtual, idConvApi);
@@ -535,6 +556,7 @@ export default function ConteudoChat() {
                   }),
                 );
               }
+              controller.signal.throwIfAborted();
               idConvFinal = idConvApi;
               transicionandoIdRef.current = idConvApi;
               router.replace(
@@ -571,7 +593,7 @@ export default function ConteudoChat() {
             } else if (dados.download_url_persistente || dados.download_url) {
               const urlDownload = dados.download_url_persistente || dados.download_url!;
               try {
-                const respArq = await apiAiGatewayOrDirect(urlDownload, urlDownload);
+                const respArq = await apiAiGatewayOrDirect(urlDownload, urlDownload, { signal: controller.signal });
                 if (respArq.ok) {
                   const blob = await respArq.blob();
                   const dataUrl = await new Promise<string>((resolve) => {
@@ -597,6 +619,7 @@ export default function ConteudoChat() {
                 const respArq = await apiAiGatewayOrDirect(
                   `/AI/atividades/aluno/${numAluno}/${dados.atividade_id}/${fmt}`,
                   `/alunos/${numAluno}/atividades/${dados.atividade_id}/${fmt}`,
+                  { signal: controller.signal },
                 );
                 if (respArq.ok) {
                   const blob = await respArq.blob();
@@ -616,6 +639,7 @@ export default function ConteudoChat() {
                 }
               } catch {}
             }
+            controller.signal.throwIfAborted();
             respondeuViaApiAutenticada = true;
             if (pediuDocumento) {
               if (!anexosDaResposta?.length && peiPendenteAnexos?.length) {
@@ -629,6 +653,7 @@ export default function ConteudoChat() {
           }
       }
 
+      controller.signal.throwIfAborted();
       if (!respondeuViaApiAutenticada && temAnexo) {
         try {
           const respAdaptar = await apiAiGatewayOrDirect(
@@ -655,6 +680,7 @@ export default function ConteudoChat() {
               arquivo_nome?: string;
               data_url?: string;
             };
+            controller.signal.throwIfAborted();
             respostaCompleta = dados.adaptacoes_sugeridas ?? "";
             if (dados.anexo) {
               anexosDaResposta = [dados.anexo];
@@ -682,6 +708,7 @@ export default function ConteudoChat() {
         } catch {}
       }
 
+      controller.signal.throwIfAborted();
       if (!respondeuViaApiAutenticada) {
         throw new Error("Não foi possível obter resposta da API de IA.");
       }
@@ -690,7 +717,6 @@ export default function ConteudoChat() {
         setUltimasOpcoes(opcoesRetornadas);
       }
 
-      if (controller.signal.aborted) return;
       setRascunho((prev) =>
         prev.map((bolha) =>
           bolha.id === idDoBot
@@ -749,7 +775,11 @@ export default function ConteudoChat() {
       void queryClient.invalidateQueries({ queryKey: ["conversas"] });
       void queryClient.invalidateQueries({ queryKey: ["student-insights"] });
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        // Só a interrupção voluntária recupera o rascunho na conversa atual.
+        if (controller.signal.reason === "interromper") return false as const;
+        return;
+      }
 
       console.error("Erro ao receber resposta:", error);
       const msgErro =
@@ -772,6 +802,7 @@ export default function ConteudoChat() {
       return false as const;
     } finally {
       if (abortRef.current === controller) {
+        abortRef.current = null;
         setRascunho([]);
         setIsThinking(false);
       }
@@ -790,6 +821,7 @@ export default function ConteudoChat() {
       key={alunoId + "|" + conversaId}
       placeholder={hasStarted ? "" : "Digite uma mensagem..."}
       disabled={isThinking}
+      onInterromper={podeInterromper ? interromper : undefined}
       enviarLabel="Enviar mensagem"
       onSubmit={handleSendMessage}
     />
@@ -797,7 +829,7 @@ export default function ConteudoChat() {
 
   return (
     // tela do chat
-  <div className="relative flex h-screen w-full overflow-hidden p-4 sm:p-6 md:p-10">
+  <div className="relative flex h-screen max-md:h-dvh w-full overflow-hidden p-4 sm:p-6 md:p-10">
     <div className="flex h-full flex-1 flex-col">
       <div className="flex w-full flex-col items-end">
         <ChatTgAluno
@@ -809,24 +841,24 @@ export default function ConteudoChat() {
 
         <div className="relative flex min-h-0 flex-1 items-center justify-center px-2">
            <div
-             className={`absolute left-1/2 top-[30%] -translate-x-1/2 -translate-y-1/2 text-center transition-all duration-700 ease-out ${
+             className={`absolute left-1/2 top-[30%] max-md:top-[35%] max-md:w-full -translate-x-1/2 -translate-y-1/2 text-center transition-all duration-700 ease-out ${
                hasStarted || mostrarPainel
                  ? "pointer-events-none top-[20%] -translate-y-8 opacity-0 scale-95"
                  : "opacity-100 scale-100"
              }`}
            >
-             <p className="whitespace-nowrap text-center text-3xl sm:text-4xl md:text-5xl">
+             <p className="max-md:text-balance max-md:wrap-anywhere md:whitespace-nowrap text-center text-[26px] sm:text-4xl md:text-5xl">
                {mostrarPainel ? "" : `Bom dia, Prof. ${teacherName ?? ""}`}
              </p>
            </div>
 
           {/* campo de mensagem e lista de conversa */}
           <div
-            className={`absolute left-0 w-full px-4 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] sm:px-8 md:px-5 lg:px-20 ${
+            className={`absolute left-0 w-full transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] md:px-5 lg:px-20 ${
               mostrarPainel
                 ? "inset-x-0 top-8 sm:top-12 bottom-0 flex flex-col"
                 : hasStarted
-                  ? "inset-0 flex flex-col pt-3 pb-20 lg:pb-0"
+                  ? "inset-0 flex flex-col pt-3 md:pb-20 lg:pb-0"
                   : "top-[52%] -translate-y-1/2 opacity-100"
             }`}
           >

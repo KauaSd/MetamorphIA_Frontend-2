@@ -14,6 +14,7 @@ export interface ChatInputProps {
   validarPrivacidade?: boolean;
   maxAnexoBytes?: number;
   enviarLabel?: string;
+  onInterromper?: () => void;
   value?: string;
   limparAoEnviar?: boolean;
   className?: string;
@@ -32,6 +33,7 @@ export default function ChatInput({
   validarPrivacidade = false,
   maxAnexoBytes,
   enviarLabel = "Enviar mensagem",
+  onInterromper,
   value,
   limparAoEnviar = true,
   className,
@@ -131,9 +133,9 @@ export default function ChatInput({
         evento.preventDefault();
         enviar();
       }}
-      aria-disabled={disabled}
+      aria-disabled={disabled && !onInterromper}
       className={`flex w-full flex-col gap-2 ${
-        disabled ? "pointer-events-none select-none opacity-60" : ""
+        disabled && !onInterromper ? "pointer-events-none select-none opacity-60" : ""
       }`}
     >
       {listaAnexos.length > 0 && (
@@ -217,11 +219,27 @@ export default function ChatInput({
                 }}
                 disabled={disabled}
                 placeholder={placeholder}
-                className="h-full w-full bg-transparent px-3 text-sm text-primary caret-[var(--primary)] outline-none focus:outline-none focus:ring-0 sm:text-base disabled:cursor-not-allowed"
+                className="h-full w-full bg-transparent px-3 text-base md:text-sm max-sm:placeholder:text-sm text-primary caret-[var(--primary)] outline-none focus:outline-none focus:ring-0 sm:text-base disabled:cursor-not-allowed"
               />
             )}
           </div>
 
+          {onInterromper ? (
+            <button
+              type="button"
+              aria-label="Interromper resposta"
+              aria-keyshortcuts="Escape"
+              title="Interromper resposta (Esc)"
+              key="interromper"
+              onClick={(event) => {
+                event.preventDefault();
+                onInterromper();
+              }}
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface-inverse transition-colors hover:bg-surface-inverse-hover"
+            >
+              <span aria-hidden className="size-3.5 rounded-[3px] bg-[var(--inverse)]" />
+            </button>
+          ) : (
           <button
             type="submit"
             disabled={disabled || (!textoAtual.trim() && listaAnexos.length === 0)}
@@ -249,6 +267,7 @@ export default function ChatInput({
               </defs>
             </svg>
           </button>
+          )}
         </div>
       </div>
 

@@ -21,12 +21,13 @@ export default function Home() {
 
   return (
     // pagina inicial da landing
-    <main className="flex flex-1 mt-10 font-(family-name:--font-poppins)">
-      <div className="flex flex-col w-full px-5 sm:px-8 md:px-12 lg:px-20 gap-30 lg:gap-50">
-        <div className="flex flex-col min-[1162px]:flex-row w-full max-w-7xl min-[1600px]:max-w-[1360px] mx-auto justify-center min-[1162px]:justify-between items-center mt-4 sm:mt-6 lg:mt-8 min-[1600px]:mt-12 gap-8 sm:gap-10 min-[1162px]:gap-8 xl:gap-10">
+    <main className="flex flex-1 mt-6 sm:mt-10 font-(family-name:--font-poppins)">
+      <div className="flex flex-col w-full px-0 sm:px-8 md:px-12 lg:px-20 gap-30 lg:gap-50">
+        <div className="max-sm:relative flex flex-col min-[1162px]:flex-row w-full max-w-7xl min-[1600px]:max-w-[1360px] mx-auto justify-center min-[1162px]:justify-between items-center mt-4 sm:mt-6 lg:mt-8 min-[1600px]:mt-12 gap-8 sm:gap-10 min-[1162px]:gap-8 xl:gap-10">
+          <img src={fitacolorida.src} alt="" aria-hidden="true" className="absolute top-[calc(100%+24px)] h-19 w-[145%] max-w-none object-contain pointer-events-none sm:hidden" />
           {/* texto principal */}
           <div className="w-full min-[1162px]:w-[48%] max-w-lg min-[1600px]:max-w-2xl flex flex-col items-center gap-6 sm:gap-7 min-[1600px]:gap-9">
-            <h1 className="text-3xl sm:text-4xl min-[1600px]:text-5xl text-center leading-snug sm:leading-normal text-primary">
+            <h1 className="text-[clamp(24px,7.4vw,30px)] sm:text-4xl min-[1600px]:text-5xl text-center leading-snug sm:leading-normal text-primary">
               Cada criança aprende
               <br />
               <span className="relative inline-block">
@@ -54,7 +55,7 @@ export default function Home() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-5 min-[1600px]:gap-6 w-full sm:w-auto">
               <ButtonLink
                 href="../auth/cadastro"
-                className="py-1 px-5 min-[1600px]:py-1.5 min-[1600px]:px-6 font-(family-name:--font-text-me-one) text-base min-[1600px]:text-lg w-full sm:w-auto whitespace-nowrap"
+                className="max-sm:min-h-11 py-1 px-5 min-[1600px]:py-1.5 min-[1600px]:px-6 font-(family-name:--font-text-me-one) text-base min-[1600px]:text-lg w-full sm:w-auto whitespace-nowrap"
               >
                 Adaptar uma atividade
               </ButtonLink>
@@ -65,7 +66,7 @@ export default function Home() {
                     .getElementById("ComoFunciona")
                     ?.scrollIntoView({ behavior: "smooth" })
                 }
-                className="py-1 px-5 min-[1600px]:py-1.5 min-[1600px]:px-6 text-primary hover:text-ink bg-surface-base/10 border border-surface-accent hover:bg-surface-accent font-(family-name:--font-text-me-one) text-base min-[1600px]:text-lg w-full sm:w-auto whitespace-nowrap"
+                className="max-sm:min-h-11 py-1 px-5 min-[1600px]:py-1.5 min-[1600px]:px-6 text-primary hover:text-ink bg-surface-base/10 border border-surface-accent hover:bg-surface-accent font-(family-name:--font-text-me-one) text-base min-[1600px]:text-lg w-full sm:w-auto whitespace-nowrap"
               >
                 Como funciona?
               </ButtonLink>

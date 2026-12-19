@@ -35,7 +35,7 @@ export default function Auth({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* area rolavel com o conteudo da pagina */}
-        <main className="flex flex-1 flex-col font-(family-name:--font-poppins) overflow-y-auto">
+        <main className="flex flex-1 flex-col max-sm:[&_form_input:not([type=checkbox])]:min-h-11 max-sm:[&_form_input:not([type=checkbox])]:text-base max-sm:[&_form_button[type=submit]]:min-h-11 font-(family-name:--font-poppins) overflow-y-auto">
           {children}
         </main>
       </div>

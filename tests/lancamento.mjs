@@ -898,3 +898,26 @@ test("Mobile mantém Cadastro e Login dentro do cabeçalho", async t => {
     }
   }
 });
+
+test("PWA anuncia instalação com ícones válidos e janela própria", async t => {
+  // Instalação é bloqueada em contextos anônimos. Use um perfil temporário isolado.
+  const context = await chromium.launchPersistentContext("", {channel:"msedge", headless:true});
+  t.after(() => context.close());
+  const page = await context.newPage();
+  await page.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+  await page.goto(origin + "/");
+  const href = await page.locator('link[rel="manifest"]').evaluateAll(tags => tags[0]?.href);
+  assert.ok(href, "Falta o manifesto");
+  const manifest = await (await page.request.get(href)).json();
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.start_url, "/");
+  for (const size of [192, 512]) {
+    const icon = manifest.icons.find(i => i.sizes === size+"x"+size);
+    const png = await (await page.request.get(new URL(icon.src, origin).href)).body();
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const {installabilityErrors} = await cdp.send("Page.getInstallabilityErrors");
+  assert.deepEqual(installabilityErrors, []);
+});

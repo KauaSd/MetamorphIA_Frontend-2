@@ -18,6 +18,7 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "MetamorphIA",
   description: "MetamorphIA",
+  appleWebApp: { capable: true, title: "MetamorphIA" },
 };
 
 export default function RootLayout({

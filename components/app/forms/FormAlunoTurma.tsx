@@ -119,7 +119,7 @@ export function FormAluno({
     <Blurfundo onClose={salvando ? undefined : onClose}>
       <form
         onSubmit={handleSubmit}
-        className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md"
+        className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-md"
       >
         <div className="relative flex h-full w-full flex-col gap-4 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-6 sm:overflow-hidden sm:rounded-[70px] sm:p-8">
           <OverlayCarregando ativo={salvando} mensagem="Salvando aluno..." />
@@ -385,7 +385,7 @@ export function FormTurma({
     <Blurfundo onClose={salvando ? undefined : onClose}>
       <form
         onSubmit={handleSubmit}
-        className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md"
+        className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-md"
       >
         <div className="relative flex h-full w-full flex-col gap-5 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-5 sm:max-h-[95dvh] sm:rounded-[50px] sm:p-8">
           <OverlayCarregando ativo={salvando} mensagem="Salvando turma..." />
@@ -555,7 +555,7 @@ export function FormIdentificacao({ onSalvar }: FormIdentificacaoProps) {
     <Blurfundo>
       <form
         onSubmit={handleSubmit}
-        className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md"
+        className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-md"
       >
         <div className="relative flex h-full w-full flex-col gap-6 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-6 sm:overflow-hidden sm:rounded-[70px] sm:p-8">
           <OverlayCarregando ativo={salvando} mensagem="Salvando..." />
@@ -617,7 +617,7 @@ function ModalConfirmarExclusao({ pergunta, onClose, onExcluir }: ModalConfirmar
 
   return (
     <Blurfundo onClose={excluindo ? undefined : onClose}>
-      <div className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md">
+      <div className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-md">
         <div className="relative flex h-full w-full flex-col gap-6 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-6 sm:overflow-hidden sm:rounded-[70px] sm:p-8">
           <OverlayCarregando ativo={excluindo} mensagem="Excluindo..." />
           <div className="flex flex-col gap-6">

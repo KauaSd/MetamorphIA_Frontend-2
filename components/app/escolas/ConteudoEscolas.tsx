@@ -216,7 +216,7 @@ export default function ConteudoEscolas() {
 
       {mostrarBoasVindasPro ? (
         <Blurfundo onClose={() => setMostrarBoasVindasPro(false)}>
-          <div className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md">
+          <div className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-md">
             <div className="flex h-full w-full flex-col gap-6 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-6 sm:rounded-[70px] sm:p-8">
               <div className="flex items-center justify-between">
                 <p className="font-(family-name:--font-text-me-one) text-3xl text-primary sm:text-4xl">

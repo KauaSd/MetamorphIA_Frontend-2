@@ -118,7 +118,7 @@ export default function FormVincularInstituicao({
     <Blurfundo onClose={enviando ? undefined : onClose}>
       <form
         onSubmit={handleSubmit}
-        className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md"
+        className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-md"
       >
         {alerta ? <Toast alerta={alerta} limpar={limpar} /> : null}
 

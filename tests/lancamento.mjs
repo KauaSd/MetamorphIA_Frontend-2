@@ -804,8 +804,9 @@ test("Meta do bimestre pede confirmação sem pré-seleção e aceita pular no c
      assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth));
      await box.getByText("Pular").click();
    }else {
-     await page.waitForTimeout(800);
+
      const enviarTexto=page.getByRole("button",{name:"Enviar mensagem"});
+     await enviarTexto.hover({trial:true});
      assert.ok(await enviarTexto.evaluate(el=>{
        const r=el.getBoundingClientRect();
        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -920,4 +921,56 @@ test("PWA anuncia instalação com ícones válidos e janela própria", async t 
   const cdp = await page.context().newCDPSession(page);
   const {installabilityErrors} = await cdp.send("Page.getInstallabilityErrors");
   assert.deepEqual(installabilityErrors, []);
+});
+
+test("Mobile ajusta o cartão ao conteúdo e permite rolar o formulário longo", async t => {
+  const page = await painel(t);
+  for (const [path, button, height] of [["/escolas","Criar Escola",760], ["/dashboardTurma?id=1","Novo Aluno",480]]) {
+    await page.setViewportSize({width:320,height});
+    await page.goto(origin+path);
+    await page.getByRole("button",{name:button}).first().click();
+    const save = page.getByRole("button",{name:"Salvar",exact:true}).last();
+    await save.waitFor();
+    const box = await save.locator("xpath=ancestor::form[1]").boundingBox();
+    assert.ok(box.x >= 15 && box.height <= height-32, JSON.stringify(box));
+    if (height===760) assert.ok(box.height<400);
+    await save.scrollIntoViewIfNeeded();
+    const pos = await save.boundingBox();
+    assert.ok(pos.y >= 0 && pos.y+pos.height <= height);
+  }
+});
+
+test("convite parcial informa falha de vínculo mesmo com o convite criado", async t=>{
+ const page=await pagina(t,{
+   "/autenticar/me":{id_usuario:1,nome_usuario:"Maria",tipo_usuario:"adm_escola",tutorial_visto:true,modo_ativo:"administrador",permissoes:{pode_acessar_painel_adm:true}},
+   "/escolas":[{id_escola:1,nome_escola:"Escola Horizonte",plano:"institucional",institucional:true,papel:"adm"}],
+   "/turma":[{id_turma:1,nome_turma:"3º A",id_escola:1,disciplinas:["Matemática"]}]
+ });
+ await page.route("**/turma/1/professores",r=>r.fulfill({status:404,json:{detail:"Professor não encontrado."},headers:{"access-control-allow-origin":origin}}));
+ await page.addInitScript(()=>localStorage.setItem("metamorphia:auth:token","local"));
+ await page.goto(origin+"/dashboardEscola?id=1");
+ await page.getByText("Adicionar Professores",{exact:true}).click();
+ await page.getByPlaceholder(/professorlegal/).fill("docente@example.org");
+ await page.getByLabel(/Leciona em 3/).click();
+ await page.getByRole("button",{name:"Salvar",exact:true}).click();
+ await page.getByText(/Não foi possível vincular 1 de 1 turma/).waitFor();
+});
+
+test("login prepara as duas APIs sem enviar dados de autenticação", {timeout:10000}, async t=>{
+ const page=await pagina(t);
+ const origens=new Set();
+ const chamadas=Promise.withResolvers();
+ await page.route("**/health", async route=>{
+   const req=route.request();
+   assert.equal(req.method(),"GET");
+   assert.ok(!req.headers().authorization);
+   assert.equal(req.postData(),null);
+   origens.add(new URL(req.url()).origin);
+   if(origens.size===2) chamadas.resolve();
+   await route.abort();
+ });
+ await page.goto(origin+"/auth/login");
+ await page.getByPlaceholder("Digite sua senha").fill("teste");
+ await chamadas.promise;
+ assert.equal(origens.size,2);
 });

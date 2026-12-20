@@ -141,7 +141,7 @@ export default function FormProfessor({
     <Blurfundo onClose={salvando ? undefined : onClose}>
       <form
         onSubmit={handleSubmit}
-        className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-2xl"
+        className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-2xl"
       >
         <div className="relative flex h-full w-full flex-col gap-5 overflow-y-auto rounded-none bg-surface-base p-5 sm:h-auto sm:max-h-[90vh] sm:overflow-hidden sm:rounded-[50px] sm:p-8">
           <OverlayCarregando

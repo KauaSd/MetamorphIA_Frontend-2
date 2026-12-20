@@ -187,7 +187,7 @@ export default function ConteudoProfessores() {
             email: limpo,
             tags_areas: dados.disciplinas,
           });
-          await Promise.allSettled(
+          const resultados = await Promise.allSettled(
             dados.vinculos.map((v) =>
               vincularProfessorTurma(v.turmaId, {
                 email: limpo,
@@ -195,10 +195,13 @@ export default function ConteudoProfessores() {
               }),
             ),
           );
+          const falhas = resultados.filter((item) => item.status === "rejected").length;
           mostrar({
-            tom: "info",
-            titulo: "Convite enviado",
-            descricao: res.email_enviado
+            tom: falhas ? "danger" : "info",
+            titulo: falhas ? "Convite criado" : "Convite enviado",
+            descricao: falhas
+              ? `Não foi possível vincular ${falhas} de ${resultados.length} ${resultados.length === 1 ? "turma" : "turmas"}. Confira os vínculos após o aceite.${!res.email_enviado && res.codigo_convite ? ` Código: ${res.codigo_convite}` : ""}`
+              : res.email_enviado
               ? `Link de convite enviado para ${limpo}.`
               : `Convite criado para ${limpo}${res.codigo_convite ? ` (código: ${res.codigo_convite})` : ""}.`,
           });

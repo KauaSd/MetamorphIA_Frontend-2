@@ -43,7 +43,7 @@ export function FormEscola({
     <Blurfundo onClose={salvando ? undefined : onClose}>
       <form
         onSubmit={handleSubmit}
-        className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md"
+        className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-md"
       >
         <div className="relative flex h-full w-full flex-col gap-6 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-6 sm:overflow-hidden sm:rounded-[70px] sm:p-8">
           <OverlayCarregando ativo={salvando} mensagem="Salvando escola..." />
@@ -120,7 +120,7 @@ export function FormDeletaEscola({
 
   return (
     <Blurfundo onClose={excluindo ? undefined : onClose}>
-      <div className="fixed inset-0 z-50 h-dvh w-screen sm:static sm:h-auto sm:w-full sm:max-w-md">
+      <div className="modal-adaptavel relative z-50 w-[calc(100%-2rem)] sm:static sm:w-full sm:max-w-md">
         <div className="relative flex h-full w-full flex-col gap-6 overflow-y-auto rounded-none bg-surface-base p-5 shadow-md sm:h-auto sm:gap-6 sm:overflow-hidden sm:rounded-[70px] sm:p-8">
           <OverlayCarregando ativo={excluindo} mensagem="Excluindo escola..." />
           <div className="flex items-center justify-between">

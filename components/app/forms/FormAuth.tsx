@@ -1,7 +1,6 @@
 "use client";
 
-import { destinoAposLogin } from "@/utils/apiClient";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Input from "@/components/common/Input";
 import CheckBox from "@/components/common/CheckBox";
 import Toast from "@/components/common/Toast";
@@ -22,6 +21,8 @@ import {
 import { RegrasSenha } from "@/components/app/auth/RegrasSenha";
 import {
   API_DB_URL,
+  API_IA_URL,
+  destinoAposLogin,
   apiDbFetch,
   getPendingResetIdentifier,
   resolverRotaInicialPosLogin,
@@ -46,6 +47,17 @@ function usePlanoDeOrigem() {
 }
 
 export function FormLogin() {
+  useEffect(() => {
+    // Iniciar os serviços enquanto o professor digita. O login não depende dessas respostas.
+    for (const base of new Set([API_DB_URL, API_IA_URL])) {
+      void fetch(`${base}/health`, {
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: AbortSignal.timeout(60000),
+      }).catch(() => {});
+    }
+  }, []);
+
   const router = useRouter();
   const origem = usePlanoDeOrigem();
   const [identificador, setIdentificador] = useState("");

@@ -65,10 +65,10 @@ export default function IndicadoresDesenvolvimentoCard({
                 {ind.titulo}
               </p>
 
-              <div className="flex items-center justify-between gap-2 font-(family-name:--font-poppins) text-xs text-secondary sm:text-sm min-[1800px]:text-[14px]">
-                <span className="truncate">{ind.escalaEsquerda}</span>
-                <span className="truncate">{ind.escalaCentro}</span>
-                <span className="truncate">{ind.escalaDireita}</span>
+              <div className="grid grid-cols-[minmax(0,1fr)_fit-content(40%)_minmax(0,1fr)] items-end gap-2 [overflow-wrap:anywhere] font-(family-name:--font-poppins) text-xs text-secondary sm:text-sm min-[1800px]:text-[14px]">
+                <span>{ind.escalaEsquerda}</span>
+                <span className="text-center">{ind.escalaCentro}</span>
+                <span className="text-right">{ind.escalaDireita}</span>
               </div>
 
               <div

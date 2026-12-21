@@ -974,3 +974,30 @@ test("login prepara as duas APIs sem enviar dados de autenticação", {timeout:1
  await chamadas.promise;
  assert.equal(origens.size,2);
 });
+
+test("alinha os indicadores à terceira bolinha no desktop e no celular", async t => {
+  const escalas = [
+    ["Autonomia nas Atividades", "Precisa de apoio", "Com pistas", "Faz sozinho"],
+    ["Foco e Atenção", "Disperso", "Oscila", "Sustentado"],
+    ["Regulação Emocional", "Sensível", "Em adaptação", "Estável"],
+    ["Engajamento com Adaptações", "Baixo", "Moderado", "Alto"],
+  ];
+  const page = await painel(t, {
+    indicadores_desenvolvimento: escalas.map(([titulo, escalaEsquerda, escalaCentro, escalaDireita]) =>
+      ({ titulo, escalaEsquerda, escalaCentro, escalaDireita, nivel: 3 })),
+  });
+  await page.getByText("Com pistas", {exact:true}).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1920, 390, 320]) {
+    await page.setViewportSize({width, height:960});
+    for (const [titulo,, centro] of escalas) {
+      const texto = await page.getByText(centro, {exact:true}).boundingBox();
+      const ponto = await page.getByRole("progressbar", {name:titulo}).locator("span").nth(2).boundingBox();
+      const desvio = texto.x + texto.width/2 - (ponto.x + ponto.width/2);
+      assert.ok(Math.abs(desvio) < 0.5, campo(centro, width, desvio));
+    }
+  }
+  function campo(nome, largura, delta) {
+    return nome + " em " + largura + "px com desvio de " + delta + "px";
+  }
+});

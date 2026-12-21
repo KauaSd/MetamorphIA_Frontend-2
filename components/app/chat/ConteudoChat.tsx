@@ -379,8 +379,8 @@ export default function ConteudoChat() {
     if (!conteudo && listaAnexos.length === 0) return;
     if (isThinking) return;
 
-    const pediuDocumento = conteudo.toLowerCase() === "documento";
-    if (pediuDocumento && peiPendenteAnexos?.length && !peiEditadoNoChat && listaAnexos.length === 0) {
+    const pediuDocumento = /^(?:documento|\.?docx)$/i.test(conteudo.trim());
+    if (pediuDocumento && !mensagensSalvas.at(-1)?.texto.startsWith("**Prévia do PEI**") && peiPendenteAnexos?.length && !peiEditadoNoChat && listaAnexos.length === 0) {
       const idDaMinha = `enviada-${Date.now()}`;
       const idDoBot = `${idDaMinha}-bot`;
       const anexosDoc = peiPendenteAnexos;
@@ -641,15 +641,7 @@ export default function ConteudoChat() {
             }
             controller.signal.throwIfAborted();
             respondeuViaApiAutenticada = true;
-            if (pediuDocumento) {
-              if (!anexosDaResposta?.length && peiPendenteAnexos?.length) {
-                anexosDaResposta = peiPendenteAnexos;
-              }
-              if (anexosDaResposta?.length) {
-                respostaCompleta = "";
-              }
-              setPeiPendenteAnexos(null);
-            }
+            if (pediuDocumento && anexosDaResposta?.length) setPeiPendenteAnexos(null);
           }
       }
 
@@ -695,15 +687,7 @@ export default function ConteudoChat() {
               ];
             }
             respondeuViaApiAutenticada = true;
-            if (pediuDocumento) {
-              if (!anexosDaResposta?.length && peiPendenteAnexos?.length) {
-                anexosDaResposta = peiPendenteAnexos;
-              }
-              if (anexosDaResposta?.length) {
-                respostaCompleta = "";
-              }
-              setPeiPendenteAnexos(null);
-            }
+            if (pediuDocumento && anexosDaResposta?.length) setPeiPendenteAnexos(null);
           }
         } catch {}
       }
@@ -992,6 +976,13 @@ export default function ConteudoChat() {
                               <Copy size={15} aria-hidden />
                               <span aria-live="polite">{copia.id === bolha.id ? copia.aviso : "Copiar"}</span>
                             </button>
+                            {!isThinking && indice === bolhas.length - 1 && !bolha.anexos?.length &&
+                              bolha.texto.startsWith("**Prévia do PEI**") && (
+                              <button type="button" className="flex min-h-8 items-center gap-2 hover:text-primary"
+                                onClick={() => void handleSendMessage(".docx")}>
+                                <FileText size={15} aria-hidden /> Gerar documento atualizado
+                              </button>
+                            )}
                             {process.env.NEXT_PUBLIC_PREVIA_ROTINA === "1" && (conversaId || conversa?.id) && aluno && !bolha.anexos?.length && (
                               <Estrela aluno={parseNumeroId(aluno.id)!} conversa={conversaId || conversa!.id} texto={bolha.texto} />
                             )}

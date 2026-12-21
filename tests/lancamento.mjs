@@ -1001,3 +1001,21 @@ test("alinha os indicadores à terceira bolinha no desktop e no celular", async 
     return nome + " em " + largura + "px com desvio de " + delta + "px";
   }
 });
+
+test("Revisão no chat entrega o documento da prévia",async t=>{
+ const page=await painel(t);
+ const pedidos=[];
+ await page.route("**/conversas/recentes**",r=>r.fulfill({json:[{conversa_id:"teste",id_aluno:7,titulo:"Contagem"}]}));
+ await page.route("**/{AI/chat/aluno/7,alunos/7/chat}",async r=>{
+  pedidos.push(r.request().postDataJSON().mensagem);
+  await r.fulfill({json:{conversa_id:"teste",...(pedidos.length===1?
+   {resposta:"**Prévia do PEI** · Matemática · 2º bimestre\n\n**Seção 4**\nVídeos ilustrados."}:
+   {resposta:"Documento atualizado",arquivo_nome:"revisado.docx",documento_docx_base64:"UEsDBA=="})}});
+ });
+ await page.goto(origin+"/chat?alunoId=7&conversaId=teste");
+ await page.getByRole("textbox").last().fill("Edite o jogo do PEI e inclua vídeos");
+ await page.getByRole("button",{name:"Enviar mensagem"}).click();
+ await page.getByRole("button",{name:"Gerar documento atualizado"}).click({timeout:6000});
+ await page.getByText("revisado.docx",{exact:true}).first().waitFor({timeout:5000});
+ assert.match(pedidos[1],/\.docx/);
+});
